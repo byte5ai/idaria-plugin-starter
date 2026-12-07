@@ -1,26 +1,30 @@
 /**
- * Local type stubs for `@idaria/plugin-api` 1.53.0.
- * Last synced against byte5ai/idaria @ dc0df0730c4ba4e5e93bb74eec23a5a31f59f087 (2026-11-04).
+ * Local type stubs for `@idaria/plugin-api` 1.117.0.
+ * Last synced against byte5ai/idaria @ 69d52c2c14e1ac869f7bb2d570f6a4d44e2e2220 (2026-12-07).
  *
  * The real package is provided by the idaria host at runtime — it is NOT
  * published to npm, so you do not (and cannot) `npm install` it. These ambient
  * declarations mirror the host's public surface closely enough to compile your
  * plugin offline. At runtime the host injects the genuine implementations.
  *
- * What is mirrored: the plugin-authoring modules of
+ * What is mirrored: the plugin-authoring surface of
  * `middleware/packages/plugin-api/src/`, copied verbatim from the compiled
  * declarations (`dist/*.d.ts`, doc comments included) of the version above:
  * `pluginContext.ts` (the whole `ctx` surface, route auth modes, `TeamsSsoUser`,
- * `verifyConnection`, `ctx.sql`, errors), `toolErrorNotice.ts`
- * (`ToolRefusalError`), `limitSignal.ts`, `localSubAgentTool.ts`,
- * `piiAnnotation.ts`, `selfExtend.ts`, `pkce.ts`, `conversation.ts` and
- * `targetRef.ts`. The knowledge-graph DTOs and `WriteCapability` at the end are
- * the few types `pluginContext.ts` references from other modules.
+ * `verifyConnection`, `ctx.sql`, `ctx.knowledgeGraph`, errors including
+ * `GraphServiceRefusedError`), `toolErrorNotice.ts` (`ToolRefusalError`),
+ * `limitSignal.ts`, `localSubAgentTool.ts`, `piiAnnotation.ts`, `selfExtend.ts`,
+ * `pkce.ts`, `conversation.ts` and `targetRef.ts`, plus every type those
+ * declarations reference from other modules (knowledge-graph DTOs,
+ * `WriteCapability`, privacy receipts, speaker/contribution types, question
+ * cards, session capabilities, …). Declarations that are referenced but not
+ * exported by the real package are declared without `export` (see the
+ * `export {}` at the end of the module).
  *
  * What is NOT mirrored: host-internal domains the package also exports
- * (knowledge-graph provider contract, privacy receipts, nudges, routines,
- * transcription, decision model, …). Consult the live source when you consume
- * one of those capabilities through `ctx.services`.
+ * (knowledge-graph provider contract, nudges, routines, transcription,
+ * decision model, …). Consult the live source when you consume one of those
+ * capabilities through `ctx.services`.
  *
  * Keep this file in sync with the idaria version you target: the weekly
  * `SDK drift check` workflow compares it against byte5ai/idaria `main` and
@@ -28,6 +32,7 @@
  * in the idaria repo for what each version added.
  */
 declare module '@idaria/plugin-api' {
+  import type { Socket } from 'node:net';
 
   // ──────────────────────────────────────────────────────────────────────
   // pluginContext.ts
@@ -49,7 +54,7 @@ declare module '@idaria/plugin-api' {
    * registry lookups are pinned to agentId. There is no API that lets a plugin
    * ask for another plugin's secrets — the boundary is structural.
    */
-  import type { Socket } from 'node:net';
+
   export interface PluginContext {
       readonly agentId: string;
       /**
@@ -222,6 +227,7 @@ declare module '@idaria/plugin-api' {
       readonly status: StatusAccessor;
       log(...args: unknown[]): void;
   }
+
   /**
    * Spec for a background job a plugin contributes to the kernel scheduler.
    *
@@ -251,22 +257,32 @@ declare module '@idaria/plugin-api' {
       readonly timeoutMs?: number;
       readonly overlap?: 'skip' | 'queue';
   }
+
   export type JobSchedule = {
       readonly cron: string;
   } | {
       readonly intervalMs: number;
   };
+
   /** Default per-run timeout when `JobSpec.timeoutMs` is omitted. */
   export const JOB_DEFAULT_TIMEOUT_MS = 30000;
+
   /**
    * Handler the kernel calls on every scheduled tick. The supplied
    * `AbortSignal` is aborted on plugin deactivate or when `timeoutMs`
    * elapses — long-running handlers must respect it (e.g. pass it to fetch
-   * or check `signal.aborted` between work units). Throwing is logged but
-   * does NOT cancel future ticks; if the operator wants the job stopped, they
-   * deactivate the plugin.
+   * or check `signal.aborted` between work units). Throwing is logged and
+   * backs the job off: after a failure the kernel runs bounded recovery
+   * probes (growing intervals, at most one hour apart) instead of every tick;
+   * the first success returns it to its schedule.
+   *
+   * A job is deterministic work (a sync, a cleanup). It runs no model call:
+   * every model call inside a job run is refused (spec 2042 §5.12). Learning
+   * or consolidation that needs a model registers a `BatchJob` instead, which
+   * the kernel runs as a bounded agent batch trigger.
    */
   export type JobHandler = (signal: AbortSignal) => Promise<void>;
+
   export interface JobsAccessor {
       /** Register a job. Returns a dispose handle the plugin's `close()` MUST
        *  invoke — failing to dispose leaks the cron timer. Jobs declared in
@@ -274,12 +290,15 @@ declare module '@idaria/plugin-api' {
        *  with a duplicate `name` for the same plugin throws. */
       register(spec: JobSpec, handler: JobHandler): () => void;
   }
+
   export class JobValidationError extends Error {
       constructor(message: string);
   }
+
   export class JobAlreadyRegisteredError extends Error {
       constructor(agentId: string, name: string);
   }
+
   /** Outcome of emitting a domain event — how many Conductor workflows matched and started. */
   export interface EmitResult {
       eventId: string;
@@ -289,21 +308,25 @@ declare module '@idaria/plugin-api' {
           runId: string;
       }>;
   }
+
   export interface EventsAccessor {
       /** Emit a declared domain event with a JSON payload. Routes to every subscribed Conductor
        *  workflow (matched by event id + optional payload filter). Throws if the plugin did not
        *  declare `id` as an emittable event. */
       emit(id: string, payload: Record<string, unknown>): Promise<EmitResult>;
   }
+
   export class EventNotDeclaredError extends Error {
       constructor(agentId: string, eventId: string);
   }
+
   /** Thrown by `ctx.events.emit` when no Conductor event router is registered in this host — e.g. the
    *  in-memory backend, or before the Conductor subsystem has finished wiring. A typed error so plugins
    *  can detect "Conductor not available here" and degrade, rather than parsing a generic message. */
   export class ConductorUnavailableError extends Error {
       constructor();
   }
+
   /**
    * Capability system (manifest-only in v1).
    *
@@ -336,17 +359,21 @@ declare module '@idaria/plugin-api' {
        *  major N exactly. */
       readonly major: number;
   }
+
   export class CapabilityParseError extends Error {
       constructor(raw: string, detail: string);
   }
+
   /**
    * Parse a capability string. Accepts both `<name>@<major>` and
    * `<name>@^<major>` — the `^` is optional and has the same semantics in v1.
    * Throws {@link CapabilityParseError} on malformed input.
    */
   export function parseCapabilityRef(raw: string): CapabilityRef;
+
   /** Same name + same major. */
   export function capabilitiesMatch(provider: CapabilityRef, consumer: CapabilityRef): boolean;
+
   /**
    * Who is asking for a service. Every field is the **kernel-known** installed
    * plugin id — `createPluginContext` fills it from the id the kernel activated
@@ -364,11 +391,13 @@ declare module '@idaria/plugin-api' {
       /** The same kernel-known id under the manifest's name for it. */
       readonly pluginId: string;
   }
+
   /** Brand for {@link PerCallerFactory}. A unique symbol, so a plain value a
    *  plugin happens to register can never be mistaken for a factory — including
    *  a value that *is* a function, which is why the factory is wrapped in a
    *  branded object rather than detected by `typeof impl === 'function'`. */
   const PER_CALLER_FACTORY: unique symbol;
+
   /**
    * A service registration that mints one implementation **per consuming
    * plugin** instead of sharing a single instance.
@@ -382,6 +411,7 @@ declare module '@idaria/plugin-api' {
   export interface PerCallerFactory<T> {
       readonly [PER_CALLER_FACTORY]: (caller: ServiceCaller) => T;
   }
+
   /**
    * Wrap a factory so the kernel invokes it once per consuming plugin, handing
    * it the {@link ServiceCaller}. The factory must therefore be idempotent for a
@@ -404,11 +434,14 @@ declare module '@idaria/plugin-api' {
    * keeps returning that exact value to every consumer.
    */
   export function perCallerService<T>(factory: (caller: ServiceCaller) => T): PerCallerFactory<T>;
+
   /** Narrow an arbitrary registration to a per-caller factory. */
   export function isPerCallerService<T = unknown>(value: unknown): value is PerCallerFactory<T>;
+
   /** Invoke a per-caller factory. Exported for the kernel's registry; plugins
    *  never need it — `ctx.services.get` already resolves the factory. */
   export function resolvePerCallerService<T>(factory: PerCallerFactory<T>, caller: ServiceCaller): T;
+
   /**
    * Why a `ctx.services.get(name)` call was refused — issue #788.
    *
@@ -424,6 +457,7 @@ declare module '@idaria/plugin-api' {
    *    The author either provides it first, or declares it as a dependency.
    */
   export type ServiceNotDeclaredReason = 'undeclared' | 'provides-not-registered';
+
   /**
    * Which `ctx.services` verb the gate refused — issue #788 follow-up.
    *
@@ -438,6 +472,7 @@ declare module '@idaria/plugin-api' {
    *    reason: a name a plugin may not read is a name it may not redefine.
    */
   export type ServiceGateOperation = 'get' | 'replace';
+
   /**
    * Thrown by `ctx.services.get(name)` / `ctx.services.replace(name, …)` when the
    * plugin's manifest does not declare `name` as a capability it `requires` — or
@@ -461,6 +496,7 @@ declare module '@idaria/plugin-api' {
       readonly operation: ServiceGateOperation;
       constructor(pluginId: string, capability: string, reason?: ServiceNotDeclaredReason, operation?: ServiceGateOperation);
   }
+
   /**
    * Accessor for plugin-bereitgestellte (plugin-provided) services.
    *
@@ -577,6 +613,7 @@ declare module '@idaria/plugin-api' {
        */
       replace<T>(name: string, impl: T | PerCallerFactory<T>): () => void;
   }
+
   /**
    * Native-tool specification in the shape Anthropic's Messages API accepts.
    * Plugins emit this when they register a top-level orchestrator tool via
@@ -603,6 +640,7 @@ declare module '@idaria/plugin-api' {
        */
       readonly domain?: string;
   }
+
   /**
    * OB-77 (Palaia Phase 8) — Naming-Convention für Plugin-Domains.
    *
@@ -615,6 +653,7 @@ declare module '@idaria/plugin-api' {
    * Domain (Hierarchy-Auswertung kommt mit OB-78).
    */
   export const PLUGIN_DOMAIN_REGEX: RegExp;
+
   /**
    * Validation helper for domain strings — used by the manifest loader and
    * by tests that exercise the contract. Returns the validated domain or a
@@ -627,10 +666,44 @@ declare module '@idaria/plugin-api' {
       ok: false;
       message: string;
   };
-  /** Handler a plugin hands the kernel together with the tool spec. Must return
-   *  a string — the tool-use reply sent back to Claude. Kernel wraps thrown
-   *  errors into `Error: <message>` for symmetry with built-in tools. */
-  export type NativeToolHandler = (input: unknown) => Promise<string>;
+
+  /** Handler a plugin hands the kernel together with the tool spec. Returns the
+   *  tool-use reply — text, or (1.86.0) a {@link NativeToolResult} with
+   *  `output` plus an optional `limitSignal`, `postcondition` or `structured`
+   *  (see `nativeToolResult.ts`). Kernel wraps thrown errors into
+   *  `Error: <message>` for symmetry with built-in tools. */
+  export type NativeToolHandler = (input: unknown, context?: NativeToolCallContext) => Promise<NativeToolOutput>;
+
+  /**
+   * Where a tool call comes from (#2043). Passed by the kernel as the handler's
+   * second argument; absent on kernels that predate it and for calls outside a
+   * turn. Every field is kernel-stated, never model-supplied, so a handler can
+   * key state on the conversation without trusting a tool argument.
+   */
+  export interface NativeToolCallContext {
+      /** Slug of the agent whose turn dispatched the tool. */
+      readonly agentSlug?: string;
+      readonly channelType?: string;
+      /** Channel-native conversation the turn runs in. */
+      readonly conversationId?: string;
+      /** Stored inbound event the turn answers ('conversationMessages@1'). */
+      readonly inboundEventId?: string;
+      /** Canonical principal of the person the turn answers ('user:<id>', the
+       *  lower-cased channel user id; the same value as
+       *  `ConversationMessageRecord.author.principalId`). */
+      readonly callerPrincipalId?: string;
+      /** The caller in the channel's own namespace, as the platform stated it
+       *  (the same `kind` / `id` as `ConversationMessageRecord.author` and roster
+       *  participants). Absent when the turn has no channel user. */
+      readonly callerUserRef?: {
+          readonly kind: string;
+          readonly id: string;
+          /** The person's name as the channel stated it for this turn (1.57.0).
+           *  Absent when the channel gave none: fall back to the id, never guess. */
+          readonly displayName?: string;
+      };
+  }
+
   /**
    * Optional per-turn attachment sink. Called once at the end of each orchestrator
    * turn so the plugin can return any media (image URLs, cards, …) produced during
@@ -638,8 +711,15 @@ declare module '@idaria/plugin-api' {
    * attachments to the channel adapter for inline rendering (Teams cards, web UI,
    * etc.). Return `undefined` if the tool did not fire during this turn — that's
    * the common case and MUST be cheap.
+   *
+   * The kernel calls the sink INSIDE the finishing turn's context, and the tool
+   * instance is shared by every concurrent turn. A sink therefore returns only
+   * what the finishing turn produced: file outputs under the id of the turn that
+   * made them (the `turnContext` service's `currentTurnId()`) and drain that id —
+   * never an instance-wide buffer (#1961, ADR-0177).
    */
   export type NativeToolAttachmentSink = () => NativeToolAttachment[] | undefined;
+
   /** Opaque attachment payload. The shape is kernel-internal; channel adapters
    *  downcast to their own richer types. Kept as `unknown` on the plugin-API
    *  surface so a new attachment kind can land without breaking the type. */
@@ -647,6 +727,7 @@ declare module '@idaria/plugin-api' {
       readonly kind: string;
       readonly payload: unknown;
   }
+
   /**
    * Contributes a tool to the orchestrator. Returns a dispose handle that
    * unregisters the tool — callers who get one at `activate()`-time MUST
@@ -680,6 +761,7 @@ declare module '@idaria/plugin-api' {
        *  published. */
       invoke?(name: string, input: unknown): Promise<string>;
   }
+
   export interface ToolRegistrationOptions {
       /** System-prompt documentation block for this tool. The kernel splices it
        *  into the tool-list section of the system prompt verbatim, prefixed by
@@ -705,6 +787,26 @@ declare module '@idaria/plugin-api' {
        */
       readonly writeCapabilities?: readonly WriteCapability[];
       /**
+       * Spec 2042 §5.10 (1.83.0) — the PII-bearing fields of this tool's result
+       * (`piiAnnotation.ts`), on the registration for the same reason as
+       * `writeCapabilities`. The Privacy Shield masks every declared field of an
+       * interned result, whatever its own classifier would have said; a declared
+       * field is never let through in clear. Only paths that name a column of the
+       * result rows are applied (`field`, `[].field`, `<items>[].field`, with an
+       * optional trailing `[N]`); deeper paths are ignored.
+       */
+      readonly piiFields?: readonly ToolPIIField[];
+      /**
+       * #2338 / ADR-0299 (1.111.0) — what calling this tool does to its system,
+       * decided at activation: the same values as the manifest's
+       * `capabilities[].side_effects`, for a tool whose effect depends on the
+       * instance's configuration (Diagrams: `none` only while its renderer runs
+       * inside the instance). Wins over the manifest for this tool; a declared
+       * `writeCapabilities` still counts as `write`. Absent ⇒ the manifest
+       * decides, and a tool that declares nothing is checked like a write.
+       */
+      readonly sideEffects?: 'read' | 'write' | 'none';
+      /**
        * #1346 — per-turn availability. The kernel calls it inside the turn scope
        * each time it builds the tool list and the system-prompt tool docs; `false`
        * hides the tool (spec AND `promptDoc`) for that turn. On `registerHandler`
@@ -723,6 +825,7 @@ declare module '@idaria/plugin-api' {
        */
       readonly isAvailable?: () => boolean;
   }
+
   /**
    * Epic #470 C6 / G2 — how a contributed route is authenticated.
    *
@@ -758,6 +861,7 @@ declare module '@idaria/plugin-api' {
    * of authentication, only ask the operator for a prefix and be granted it.
    */
   export type RouteAuthMode = 'session' | 'public' | 'custom' | 'teams-sso';
+
   /**
    * #1620 — the Teams user an `auth: 'teams-sso'` route is serving. The kernel
    * sets it as `req.teamsSsoUser` after the token verified; it is absent on every
@@ -776,6 +880,7 @@ declare module '@idaria/plugin-api' {
        *  logs only — authorise on `oid`, not on this. */
       readonly upn?: string;
   }
+
   /**
    * Epic #470 C6 / G3 — how the request body reaches the contributed router.
    *
@@ -790,6 +895,7 @@ declare module '@idaria/plugin-api' {
    *    read upstream. Use `'raw'` when you need the bytes as they arrived.
    */
   export type RouteBodyMode = 'json' | 'raw' | 'none';
+
   export interface RouteRegisterOptions {
       /** Default `'session'`. See {@link RouteAuthMode}. */
       readonly auth?: RouteAuthMode;
@@ -807,6 +913,7 @@ declare module '@idaria/plugin-api' {
        *  value here cannot raise the effective ceiling. */
       readonly bodyLimit?: string;
   }
+
   /**
    * Contributes an Express router to the kernel. The kernel mounts it at the
    * given prefix via `app.use(prefix, router)`.
@@ -823,6 +930,7 @@ declare module '@idaria/plugin-api' {
   export interface RoutesAccessor {
       register(prefix: string, router: unknown, options?: RouteRegisterOptions): () => void;
   }
+
   /**
    * Spec 004 — toolkit for plugins that run a redirect/callback flow on their
    * own route (`permissions.flows: true`). The kernel owns the public-URL
@@ -871,6 +979,7 @@ declare module '@idaria/plugin-api' {
        */
       verifyState(token: string): Promise<Record<string, unknown>>;
   }
+
   /**
    * Normalized, operator-facing health of a plugin. `ok` = nothing to do;
    * `needs_action` = a required setup/connection step is pending (rendered as an
@@ -880,6 +989,7 @@ declare module '@idaria/plugin-api' {
    * "Erstelle die GitHub App in der Admin-UI").
    */
   export type PluginActionState = 'ok' | 'needs_action' | 'error';
+
   export interface PluginActionStatus {
       readonly state: PluginActionState;
       /** Short label for the badge/banner (e.g. "Nicht verbunden"). */
@@ -895,6 +1005,7 @@ declare module '@idaria/plugin-api' {
        */
       readonly checked_at?: string;
   }
+
   /**
    * Push-based status reporter. A plugin calls `report(...)` whenever its
    * operator-facing state changes (typically from its discovery/health check),
@@ -912,6 +1023,7 @@ declare module '@idaria/plugin-api' {
       report(status: PluginActionStatus): void;
       clear(): void;
   }
+
   /**
    * Issue #1453 — WHY a plugin says the target system refused its credentials.
    *
@@ -937,6 +1049,7 @@ declare module '@idaria/plugin-api' {
    * cause and must be reported as `inconclusive`.
    */
   export type ConnectionRejectionCause = 'http_401' | 'http_403_auth' | 'protocol_auth_failure';
+
   /**
    * Issue #1453 — core's own rules for the HTTP half of the classification
    * above, so a plugin does not have to re-derive them (and cannot get them
@@ -960,6 +1073,7 @@ declare module '@idaria/plugin-api' {
    * ```
    */
   export function classifyHttpAuthFailure(status: number, bodyText?: string): ConnectionRejectionCause | undefined;
+
   /**
    * Issue #1453 — the verdict of a plugin's own connection check.
    *
@@ -1001,6 +1115,7 @@ declare module '@idaria/plugin-api' {
       /** One-line detail / next step, in the operator's language. */
       readonly detail?: string;
   }
+
   /**
    * Issue #1453 — optional module export, next to `activate`, that answers "do
    * these credentials actually work?".
@@ -1018,6 +1133,7 @@ declare module '@idaria/plugin-api' {
    * `needs_action` from `activate()` should therefore re-report it from here.
    */
   export type VerifyConnection = (ctx: PluginContext) => Promise<PluginConnectionVerdict> | PluginConnectionVerdict;
+
   /**
    * Spec 005 — read-side of the kernel OAuth broker. `get(fieldKey)` returns a
    * currently-valid access token for the named `type:oauth` connection,
@@ -1032,7 +1148,9 @@ declare module '@idaria/plugin-api' {
   export interface OAuthTokensAccessor {
       get(fieldKey: string): Promise<string>;
   }
+
   export type OAuthTokenErrorCode = 'not_connected' | 'refresh_failed';
+
   /**
    * Issue #438 follow-up — kernel-published operator-session verifier (see the
    * `PluginContext.operatorAuth` doc comment for the full contract). The kernel
@@ -1076,6 +1194,7 @@ declare module '@idaria/plugin-api' {
        */
       recordAdminAction?(cookieHeader: string | undefined, entry: OperatorAdminAuditEntry): Promise<boolean>;
   }
+
   /** Issue #1329 — the operator behind a session. `userId` is `users.id` (the
    *  session's `uid` claim; absent on a session minted before that claim
    *  existed), `email` the session email. */
@@ -1083,6 +1202,7 @@ declare module '@idaria/plugin-api' {
       readonly userId?: string;
       readonly email: string;
   }
+
   /** Issue #1329 — one plugin-originated `admin_audit` row. `before`/`after`
    *  are stored verbatim as JSON; never put secrets (tokens, hashes) in them. */
   export interface OperatorAdminAuditEntry {
@@ -1092,10 +1212,12 @@ declare module '@idaria/plugin-api' {
       readonly before?: Readonly<Record<string, unknown>>;
       readonly after?: Readonly<Record<string, unknown>>;
   }
+
   export class OAuthTokenError extends Error {
       readonly code: OAuthTokenErrorCode;
       constructor(code: OAuthTokenErrorCode, message: string);
   }
+
   /**
    * Plugin-served UI surface registry. Plugins call
    * `uiRoutes.register({routeId, path, title})` from their `activate()`
@@ -1138,6 +1260,7 @@ declare module '@idaria/plugin-api' {
        */
       registerNav(entry: UiNavEntryInput): () => void;
   }
+
   export interface UiRouteDescriptorInput {
       /** Stable id within the plugin (e.g. `'dashboard'`, `'absences'`).
        *  Combined with pluginId to form the catalogue key. */
@@ -1152,6 +1275,7 @@ declare module '@idaria/plugin-api' {
       /** Optional ordering hint — lower comes first. Defaults to 100. */
       readonly order?: number;
   }
+
   /**
    * Catalogue-resolved descriptor — pluginId injected by the kernel from
    * the registering plugin's agentId.
@@ -1159,6 +1283,7 @@ declare module '@idaria/plugin-api' {
   export interface UiRouteDescriptor extends UiRouteDescriptorInput {
       readonly pluginId: string;
   }
+
   /**
    * A navigation entry contributed by a plugin to the operator web UI.
    *
@@ -1212,6 +1337,7 @@ declare module '@idaria/plugin-api' {
        */
       readonly label: Readonly<Record<string, string>>;
   }
+
   /**
    * Catalogue-resolved nav entry — `pluginId` injected by the kernel, and
    * `href` no longer optional: a `pluginUi: true` input is resolved to the
@@ -1222,6 +1348,7 @@ declare module '@idaria/plugin-api' {
       readonly pluginId: string;
       readonly href: string;
   }
+
   /**
    * A nav entry flattened for one locale. This is the shape the HTTP
    * surface returns and the web UI consumes; `label` is already resolved,
@@ -1243,6 +1370,7 @@ declare module '@idaria/plugin-api' {
        */
       readonly pluginUi?: true;
   }
+
   /**
    * Cross-channel notifications. Plugins emit outbound events through
    * `send()`; channel plugins register inbound handlers via
@@ -1269,6 +1397,7 @@ declare module '@idaria/plugin-api' {
        */
       registerChannel(channelId: string, handler: ChannelNotificationHandler): () => void;
   }
+
   export interface NotificationPayload {
       readonly title: string;
       readonly body: string;
@@ -1286,6 +1415,7 @@ declare module '@idaria/plugin-api' {
        */
       readonly recipients?: 'broadcast' | readonly string[];
   }
+
   export interface NotificationDispatchResult {
       /** channelIds whose handler completed without throwing. */
       readonly delivered: readonly string[];
@@ -1299,7 +1429,9 @@ declare module '@idaria/plugin-api' {
        *  operator. */
       readonly anyHandlerPresent: boolean;
   }
+
   export type ChannelNotificationHandler = (payload: ResolvedNotificationPayload) => Promise<void>;
+
   /**
    * Payload as it lands inside a channel handler — the kernel has filled
    * in `pluginId` from the emitting plugin and normalised `recipients`.
@@ -1311,6 +1443,7 @@ declare module '@idaria/plugin-api' {
       readonly deepLink?: string;
       readonly recipients: 'broadcast' | readonly string[];
   }
+
   /**
    * Accessor for a per-plugin scratch directory. The kernel guarantees:
    *   - The directory is isolated to the plugin (no other plugin sees it).
@@ -1329,6 +1462,7 @@ declare module '@idaria/plugin-api' {
       /** Absolute path to the scratch directory. Creates it on first call. */
       path(): Promise<string>;
   }
+
   /**
    * HTTP accessor — a thin wrapper around global `fetch` that enforces the
    * outbound allow-list declared in the plugin's manifest and applies a
@@ -1352,12 +1486,15 @@ declare module '@idaria/plugin-api' {
   export interface HttpAccessor {
       fetch(url: string, init?: RequestInit): Promise<Response>;
   }
+
   export class HttpForbiddenError extends Error {
       constructor(agentId: string, host: string);
   }
+
   export class HttpRateLimitError extends Error {
       constructor(agentId: string);
   }
+
   /**
    * Raw outbound TCP connection options for `ctx.net.connect`.
    *
@@ -1382,6 +1519,7 @@ declare module '@idaria/plugin-api' {
       /** TLS SNI servername; defaults to `host`. Ignored when `tls` is falsy. */
       readonly servername?: string;
   }
+
   /**
    * Raw-TCP egress accessor. Present only when the manifest declares
    * `permissions.network.outbound_tcp` with at least one target the plugin's
@@ -1400,12 +1538,15 @@ declare module '@idaria/plugin-api' {
   export interface NetAccessor {
       connect(options: NetConnectOptions): Promise<Socket>;
   }
+
   export class NetForbiddenError extends Error {
       constructor(agentId: string, target: string);
   }
+
   export class NetRateLimitError extends Error {
       constructor(agentId: string);
   }
+
   /**
    * Memory accessor — per-plugin filesystem-backed key-value-ish store.
    *
@@ -1444,15 +1585,18 @@ declare module '@idaria/plugin-api' {
        */
       readonly pluginWide?: MemoryAccessor;
   }
+
   export interface MemoryEntryInfo {
       /** Path relative to the plugin's scope — the same shape callers pass in. */
       readonly relPath: string;
       readonly isDirectory: boolean;
       readonly sizeBytes: number;
   }
+
   export class MemoryPathError extends Error {
       constructor(message: string);
   }
+
   /**
    * Host-side memory store contract. The unscoped, root-level interface that
    * a memory-provider plugin (e.g. `@idaria/memory`) implements and
@@ -1466,9 +1610,10 @@ declare module '@idaria/plugin-api' {
    * `MemoryStore` pinned to the plugin's `/memories/agents/<agentId>/`
    * subtree. The `MemoryStore` contract lives on the plugin-api surface
    * because it is a cross-plugin service boundary: the memory-provider
-   * plugin emits it, downstream plugins (via `ctx.services.get('memoryStore')`)
-   * and kernel glue (chat-session store, graph backfill, admin router)
-   * consume it. Keeping the interface here means neither side has to
+   * plugin emits it, and kernel glue (chat-session store, graph backfill,
+   * admin router) consumes it. A downstream plugin that resolves it via
+   * `ctx.services.get('memoryStore')` gets a bounded form without the private
+   * trees (ADR-0044). Keeping the interface here means neither side has to
    * depend on the provider plugin's package directly.
    */
   export interface MemoryStore {
@@ -1488,12 +1633,22 @@ declare module '@idaria/plugin-api' {
       delete(virtualPath: string): Promise<void>;
       /** Rename/move a file or directory. */
       rename(fromVirtualPath: string, toVirtualPath: string): Promise<void>;
+      /**
+       * #1753 (ADR-0322, plugin-api 1.113.0) — append `content` to the end of a
+       * file without reading it back; creates the file with `content` when it is
+       * missing. Optional: a store or decorator without it is driven through
+       * {@link appendToMemoryFile}, which falls back to read + write. A decorator
+       * that implements it applies the same checks as its `writeFile`.
+       */
+      appendFile?(virtualPath: string, content: string): Promise<void>;
   }
+
   export interface MemoryEntry {
       virtualPath: string;
       isDirectory: boolean;
       sizeBytes: number;
   }
+
   export interface SecretsAccessor {
       /** Returns the secret, or undefined if not present. */
       get(key: string): Promise<string | undefined>;
@@ -1511,6 +1666,7 @@ declare module '@idaria/plugin-api' {
        *  Present only with `permissions.secrets.runtime_write`. */
       delete?(key: string): Promise<void>;
   }
+
   /**
    * Write-capable secrets accessor. The kernel only hands this out inside an
    * `onMigrate` hook — normal plugin code receives the read-only `SecretsAccessor`.
@@ -1523,6 +1679,7 @@ declare module '@idaria/plugin-api' {
       /** Remove a secret. No-op if absent. */
       delete(key: string): Promise<void>;
   }
+
   export interface ConfigAccessor {
       /** Returns the config value, or undefined if not present. */
       get<T = unknown>(key: string): T | undefined;
@@ -1535,6 +1692,7 @@ declare module '@idaria/plugin-api' {
        *  `if (ctx.config.set)`. */
       set?(key: string, value: unknown): Promise<void>;
   }
+
   /**
    * Accessor for delegating a single-turn natural-language question to another
    * agent registered in the host. Resolves the target via the kernel's service
@@ -1579,31 +1737,38 @@ declare module '@idaria/plugin-api' {
       /** Snapshot of every reachable target agentId (no permission filter). */
       list(): readonly string[];
   }
+
   export class UnknownSubAgentError extends Error {
       constructor(callerAgentId: string, targetAgentId: string);
   }
+
   export class SubAgentPermissionDeniedError extends Error {
       constructor(callerAgentId: string, targetAgentId: string);
   }
+
   export class SubAgentRecursionError extends Error {
       constructor(agentId: string);
   }
+
   export class SubAgentBudgetExceededError extends Error {
       constructor(callerAgentId: string, budget: number);
   }
+
   /**
    * Plugin-facing knowledge-graph accessor. Wraps the host's `knowledgeGraph`
    * service with namespace-validation on writes, and exposes a curated subset
    * of read methods. Plugins MUST declare their custom system namespaces in
-   * `manifest.permissions.graph.entity_systems` to enable writes; the builtin
-   * systems `'odoo'` and `'confluence'` are reserved for the host integrations
-   * and rejected for plugin-side ingest even if listed.
+   * `manifest.permissions.graph.entity_systems` to enable writes. `'odoo'` and
+   * `'confluence'` are declared like any other system by the plugin that
+   * writes them; the kernel's node namespaces (`'turn'`, `'session'`, …) are
+   * never an entity system (ADR-0167).
    *
    * Why a wrapper?
    *   1. Auditable: ops can inspect every plugin's declared entity_systems
    *      without grepping plugin source.
    *   2. Defensive: a plugin bug that constructs `system: 'odoo'` (e.g. typo,
-   *      copy-paste) cannot silently corrupt the Odoo namespace.
+   *      copy-paste) cannot silently corrupt the Odoo namespace unless the
+   *      plugin declared it.
    *   3. Symmetric: parallels `SubAgentAccessor` (whitelist + permission
    *      errors) and `MemoryAccessor` (scope-isolation).
    *
@@ -1620,11 +1785,11 @@ declare module '@idaria/plugin-api' {
        */
       ingestEntities(entities: EntityIngest[]): Promise<EntityIngestResult>;
       /**
-       * Persist atomic facts. `mentionedEntityIds` may reference entities the
-       * plugin previously ingested OR entities owned by other systems (the KG
-       * tolerates dangling references). The `subject`/`predicate`/`object`
-       * fields are free-form strings — no validation here, but the kernel may
-       * truncate over-long values defensively in a future pass.
+       * Persist atomic facts. ADR-0167 (1.98.0): every id in `mentionedEntityIds`
+       * must carry a system from `permissions.graph.entity_systems`
+       * (`<system>:<model>:<id>`), and `factId` must be a fact id (`fact:…`, see
+       * `factNodeId`); otherwise throws `KgEntityNamespaceError`. The
+       * `subject`/`predicate`/`object` fields are free-form strings.
        */
       ingestFacts(facts: FactIngest[]): Promise<FactIngestResult>;
       /** Full-text search over Turn nodes. Read-only, no namespace check. */
@@ -1639,12 +1804,15 @@ declare module '@idaria/plugin-api' {
        *  introspection (e.g. choosing a default namespace when there's only one). */
       readonly entitySystems: readonly string[];
   }
+
   export class KgEntityNamespaceError extends Error {
       constructor(callerAgentId: string, system: string);
   }
+
   export class KgServiceUnavailableError extends Error {
       constructor(callerAgentId: string);
   }
+
   /**
    * Plugin-facing accessor for the host's LLM. Wraps the host's Anthropic
    * client (or any future provider) with manifest-declared model-whitelist
@@ -1666,6 +1834,7 @@ declare module '@idaria/plugin-api' {
       /** Snapshot of the model whitelist for plugin-side introspection. */
       readonly modelsAllowed: readonly string[];
   }
+
   export interface LlmCompleteRequest {
       /** Anthropic model id (e.g. `'claude-haiku-4-5'`, `'claude-sonnet-4-6'`).
        *  MUST match the manifest whitelist or `LlmModelNotAllowedError` throws. */
@@ -1731,6 +1900,7 @@ declare module '@idaria/plugin-api' {
           readonly name: string;
       };
   }
+
   /** A tool definition for {@link LlmCompleteRequest.tools} (1.44.0). */
   export interface LlmToolDefinition {
       readonly name: string;
@@ -1738,18 +1908,21 @@ declare module '@idaria/plugin-api' {
       /** JSON Schema of the tool input, forwarded to the provider untouched. */
       readonly inputSchema: Record<string, unknown>;
   }
+
   /** One tool call of the model's answer (1.44.0). */
   export interface LlmToolCall {
       readonly name: string;
       /** the tool input as the provider parsed it (normally a JSON object) */
       readonly input: unknown;
   }
+
   /** One discovered MCP tool, as the host's manager reports it (issue #458). */
   export interface McpAccessorToolDescriptor {
       readonly name: string;
       readonly description?: string;
       readonly inputSchema?: Record<string, unknown>;
   }
+
   /**
    * Host-pooled MCP access for plugins (epic #459 W5, issue #458). Server ids
    * are the host's `mcp_servers` ids; only operator-granted servers resolve —
@@ -1764,6 +1937,7 @@ declare module '@idaria/plugin-api' {
       listTools(serverId: string): Promise<readonly McpAccessorToolDescriptor[]>;
       callTool(serverId: string, toolName: string, args: Record<string, unknown>): Promise<string>;
   }
+
   export interface LlmCompleteResult {
       /** Concatenated text content of the assistant turn. Tool-use finish reasons
        *  produce empty `text` — plugins should branch on `finishReason` if they
@@ -1802,15 +1976,47 @@ declare module '@idaria/plugin-api' {
        *  {@link LlmCompleteRequest.tools} and the model called at least one. */
       readonly toolCalls?: ReadonlyArray<LlmToolCall>;
   }
+
   export class LlmServiceUnavailableError extends Error {
       constructor(callerAgentId: string);
   }
+
   export class LlmModelNotAllowedError extends Error {
       constructor(callerAgentId: string, model: string);
   }
+
+  /**
+   * ADR-0044 — why the bounded form of a graph service refused a call:
+   *  - `kernel-only`: the method reads or changes data across users and agents
+   *    (memorable knowledge, ACL audit, purges, topics, review queues,
+   *    datasets, run traces). Only the kernel's own modules call it.
+   *  - `no-boundary`: the method reads turns, sessions, neighbours, plans or
+   *    processes, and no turn boundary is set (activation, jobs, routes, a
+   *    webhook). Plugins read these only inside a turn.
+   *  - `out-of-scope`: a plan read or write outside the turn's own
+   *    conversation, or a process written into another agent's scope.
+   */
+  export type GraphServiceRefusal = 'kernel-only' | 'no-boundary' | 'out-of-scope';
+
+  /**
+   * ADR-0044 — thrown by the bounded `knowledgeGraph@1` / `processMemory@1` /
+   * `memoryStore@1` service a plugin resolves through `ctx.services.get`, and by
+   * `topicClustering@1`, which is kernel-only for plugins. Inside a turn its
+   * reads are held to the turn's graph read boundary (ADR-0040); this error is
+   * for the calls the boundary cannot answer.
+   */
+  export class GraphServiceRefusedError extends Error {
+      readonly pluginId: string;
+      readonly capability: string;
+      readonly method: string;
+      readonly reason: GraphServiceRefusal;
+      constructor(pluginId: string, capability: string, method: string, reason: GraphServiceRefusal);
+  }
+
   export class LlmBudgetExceededError extends Error {
       constructor(callerAgentId: string, budget: number);
   }
+
   /**
    * Provider contract — ServiceRegistry-keyed under `'llm'`. The host
    * registers an instance backed by its Anthropic client; the plugin-side
@@ -1819,12 +2025,15 @@ declare module '@idaria/plugin-api' {
   export interface LlmProvider {
       complete(req: LlmCompleteRequest): Promise<LlmCompleteResult>;
   }
+
   export class MissingSecretError extends Error {
       constructor(agentId: string, key: string);
   }
+
   export class MissingConfigError extends Error {
       constructor(agentId: string, key: string);
   }
+
   /**
    * Context passed to `onMigrate` when a plugin package is uploaded in a new
    * version while the previous version is still installed. The hook returns the
@@ -1855,25 +2064,31 @@ declare module '@idaria/plugin-api' {
        *  plugin code (activate, tools) never gets this variant. */
       readonly secrets: SecretsReadWriteAccessor;
   }
+
   /** Return value of an `onMigrate` hook. */
   export interface MigrationResult {
       /** Replaces the plugin's config in InstalledRegistry. Must be JSON-serialisable.
        *  If the migration does not touch config, return `previousConfig` unchanged. */
       newConfig: Record<string, unknown>;
   }
+
   /** Signature a plugin exports for migrations. Opt-in — absence means the
    *  kernel carries over `previousConfig` 1:1. */
   export type MigrationHook = (ctx: MigrationContext) => Promise<MigrationResult>;
+
   /** Default timeout for an `onMigrate` invocation. Overridable per plugin via
    *  `manifest.lifecycle.onMigrate.timeout_ms`. */
   export const MIGRATION_TIMEOUT_MS_DEFAULT = 10000;
+
   export class MigrationTimeoutError extends Error {
       constructor(agentId: string, fromVersion: string, toVersion: string, timeoutMs: number);
   }
+
   export class MigrationHookError extends Error {
       readonly migrationCause: unknown;
       constructor(agentId: string, fromVersion: string, toVersion: string, cause: unknown);
   }
+
   /**
    * The shape of `permissions.sql` in a plugin manifest.
    *
@@ -1926,6 +2141,7 @@ declare module '@idaria/plugin-api' {
        */
       readonly handoff?: string;
   }
+
   /** What one `runMigrations` pass did. Returned rather than logged so a plugin
    *  (and a test) can assert on it instead of grepping stdout. */
   export interface MigrationReport {
@@ -1939,6 +2155,7 @@ declare module '@idaria/plugin-api' {
       /** Wall-clock duration of the pass, including lock wait. */
       readonly durationMs: number;
   }
+
   /** Options for one `ctx.sql.runMigrations()` call. Every field is optional —
    *  the manifest already carries the answers. */
   export interface RunMigrationsOptions {
@@ -1957,6 +2174,7 @@ declare module '@idaria/plugin-api' {
        */
       readonly allowChecksumDrift?: boolean;
   }
+
   /** One file's claim on the core ledger, and the proof that backs it. */
   export interface LedgerSeedEntry {
       /** The plugin's OWN migration filename, exactly as it ships. Matched against
@@ -1976,6 +2194,7 @@ declare module '@idaria/plugin-api' {
        */
       readonly witnessSql: string;
   }
+
   /** Options for one `ctx.sql.seedLedger()` call. */
   export interface SeedLedgerOptions {
       /** The files to consider. A file absent from this list is never seeded. */
@@ -1985,6 +2204,7 @@ declare module '@idaria/plugin-api' {
       /** Override the manifest's migrations directory, as `runMigrations` does. */
       readonly dir?: string;
   }
+
   /** What one `seedLedger` pass did, or — under `dryRun` — would have done. */
   export interface LedgerSeedReport {
       /** Written into this plugin's ledger by this pass. */
@@ -2011,6 +2231,7 @@ declare module '@idaria/plugin-api' {
       readonly dryRun: boolean;
       readonly durationMs: number;
   }
+
   /** Plugin-facing migration runner. See {@link PluginContext.sql}. */
   export interface SqlAccessor {
       /** The ledger table this plugin owns, as resolved from its manifest. */
@@ -2050,7 +2271,52 @@ declare module '@idaria/plugin-api' {
        * core's own migrator re-run them on the next boot.
        */
       seedLedger?(opts: SeedLedgerOptions): Promise<LedgerSeedReport>;
+      /**
+       * #2088 — the Postgres schema this plugin's tables live in. Present for a
+       * plugin of kind `archetype` whose manifest does not require `graphPool`:
+       * such a plugin has a database of its own instead of the shared pool. It
+       * reaches it as its own role, which can read and write this schema and
+       * nothing else.
+       *
+       * The role's `search_path` is this schema, so unqualified table names
+       * resolve to it. Name no schema in a statement.
+       */
+      readonly schema?: string;
+      /**
+       * #2088 — run ONE statement as the plugin's own database role. Present
+       * together with {@link SqlAccessor.schema}.
+       *
+       * There is no client to hold: the instance may sit behind a pooler that
+       * hands every transaction a different server session, so nothing set on a
+       * session (`SET`, `LISTEN`, a session-level advisory lock, a prepared
+       * statement) survives the call. Use {@link SqlAccessor.transaction} for
+       * statements that belong together.
+       */
+      query?<R extends Record<string, unknown> = Record<string, unknown>>(text: string, params?: readonly unknown[]): Promise<SqlStatementResult<R>>;
+      /**
+       * #2088 — run `work` inside one transaction as the plugin's own database
+       * role: committed when it resolves, rolled back when it throws. Present
+       * together with {@link SqlAccessor.schema}.
+       *
+       * `tx` is only valid until `work` settles; a statement sent afterwards is
+       * refused. Transaction-scoped state (`SET LOCAL`, `pg_advisory_xact_lock`,
+       * row locks) works and ends with the transaction.
+       */
+      transaction?<T>(work: (tx: SqlTransaction) => Promise<T>): Promise<T>;
   }
+
+  /** #2088 — what one statement answered. */
+  export interface SqlStatementResult<R extends Record<string, unknown> = Record<string, unknown>> {
+      readonly rows: readonly R[];
+      /** Rows affected or returned; 0 when the server reported none. */
+      readonly rowCount: number;
+  }
+
+  /** #2088 — the handle {@link SqlAccessor.transaction} passes to its callback. */
+  export interface SqlTransaction {
+      query<R extends Record<string, unknown> = Record<string, unknown>>(text: string, params?: readonly unknown[]): Promise<SqlStatementResult<R>>;
+  }
+
   /**
    * Thrown when a plugin reaches for a database capability it has not been
    * cleared for.
@@ -2068,6 +2334,7 @@ declare module '@idaria/plugin-api' {
       readonly reason: 'undeclared' | 'ungranted';
       constructor(pluginId: string, capability: string, reason: 'undeclared' | 'ungranted');
   }
+
   /**
    * Thrown when a manifest nominates a ledger table this plugin may not own.
    *
@@ -2082,6 +2349,7 @@ declare module '@idaria/plugin-api' {
       readonly ledger: string;
       constructor(pluginId: string, ledger: string, why: string);
   }
+
   /** Thrown for migration-run failures that are the plugin package's fault:
    *  an empty or missing directory, or a file whose bytes changed after it was
    *  applied. Both are recoverable by fixing the package, which is why they are
@@ -2147,11 +2415,13 @@ declare module '@idaria/plugin-api' {
       /** `err.code` (or `err.faultCode`) when it is a short plain token. */
       readonly code?: string;
   }
+
   /**
    * Describe a caught value by its class name and code only. Never reads the
    * message, never stringifies a non-Error throw (a thrown string IS a message).
    */
   export function describeThrownError(err: unknown): ThrownErrorDescription;
+
   /**
    * A fresh log reference for one withheld error: `err_` plus 12 hex digits. It
    * starts with a letter and contains no separator, so no word-boundary-anchored
@@ -2159,12 +2429,14 @@ declare module '@idaria/plugin-api' {
    * passes a later redaction pass byte-identical.
    */
   export function newToolErrorRef(): string;
+
   /**
    * The model-facing text for a withheld exception. PII-free by construction:
    * the tool name the caller dispatched, the class name, a sanitised code, and
    * the log reference.
    */
   export function withheldToolErrorNotice(toolName: string, err: unknown, ref: string): string;
+
   /**
    * True when `text` is a notice {@link withheldToolErrorNotice} built: a tool
    * call that ended in an exception, so whether it took effect is unknown. The
@@ -2175,10 +2447,11 @@ declare module '@idaria/plugin-api' {
    * what happens next, never to exempt a text from a check.
    */
   export function isWithheldToolErrorNotice(text: string): boolean;
+
   export interface ToolErrorFromExceptionOptions {
       /** Log reference. Default: a fresh {@link newToolErrorRef}. */
       readonly ref?: string;
-      /** Log prefix naming the producer, e.g. `dynamic-agent`. Default `tool`. */
+      /** Log prefix naming the producer, e.g. `preview`. Default `tool`. */
       readonly site?: string;
       /**
        * Where the FULL error goes. Default `console.error`. `null` when the caller
@@ -2186,6 +2459,7 @@ declare module '@idaria/plugin-api' {
        */
       readonly log?: ((line: string, err: unknown) => void) | null;
   }
+
   /**
    * For a tool wrapper that catches an exception and must answer with a tool
    * result: logs the full error under a reference and returns the withheld
@@ -2196,10 +2470,13 @@ declare module '@idaria/plugin-api' {
    * ref.
    */
   export function toolErrorFromException(toolName: string, err: unknown, options?: ToolErrorFromExceptionOptions): string;
+
   /** The `name` a {@link ToolRefusalError} carries, and the one it is recognised by. */
   export const TOOL_REFUSAL_ERROR_NAME = "ToolRefusalError";
+
   /** Longest refusal text a notice carries; the rest is cut. */
   export const MAX_REFUSAL_MESSAGE_CHARS = 600;
+
   /**
    * A tool refusing a call, with a message written for the model.
    *
@@ -2224,6 +2501,7 @@ declare module '@idaria/plugin-api' {
           readonly cause?: unknown;
       });
   }
+
   /**
    * The message of a caught value when it is written for the model: a
    * {@link ToolRefusalError} (by name) or one of the kernel's `ctx.http`
@@ -2231,14 +2509,17 @@ declare module '@idaria/plugin-api' {
    * which stays withheld. The returned text is cleaned and bounded.
    */
   export function modelReadableToolErrorMessage(err: unknown): string | undefined;
+
   /** True for a {@link ToolRefusalError}, recognised by `name`. */
   export function isToolRefusalError(err: unknown): boolean;
+
   /**
    * The model-facing text for a refused call: the tool name and the refusal's
    * own message. No "outcome is unknown" clause — the call was not carried out.
    * `message` must already be cleaned ({@link modelReadableToolErrorMessage}).
    */
   export function refusedToolErrorNotice(toolName: string, message: string): string;
+
   /**
    * The model-facing text for a kernel `ctx.http` block the tool did not catch.
    * idaria refused that request, but the tool may have done something before it
@@ -2246,12 +2527,14 @@ declare module '@idaria/plugin-api' {
    * {@link ToolRefusalError} the outcome stays unknown.
    */
   export function blockedToolErrorNotice(toolName: string, message: string): string;
+
   /** A readable notice for a caught value, and whether the call was refused
    *  before doing anything (`refused`) or its outcome stays unknown. */
   export interface ReadableToolErrorNotice {
       readonly text: string;
       readonly refused: boolean;
   }
+
   /**
    * The notice for an exception whose message may reach the model: a
    * {@link ToolRefusalError} ({@link refusedToolErrorNotice}, `refused: true`)
@@ -2260,6 +2543,7 @@ declare module '@idaria/plugin-api' {
    * withheld ({@link withheldToolErrorNotice}).
    */
   export function readableToolErrorNotice(toolName: string, err: unknown): ReadableToolErrorNotice | undefined;
+
   /**
    * True when `text` is a notice for a call whose outcome is unknown: the
    * withheld notice ({@link isWithheldToolErrorNotice}) or a kernel block
@@ -2305,6 +2589,7 @@ declare module '@idaria/plugin-api' {
    | 'rate_limited'
   /** The tool needs a capability it does not currently have. */
    | 'missing_capability';
+
   /**
    * A structured description of a runtime limit a tool hit. Deliberately small
    * and free of remediation *code* — it points at WHAT was hit and (optionally)
@@ -2323,6 +2608,7 @@ declare module '@idaria/plugin-api' {
       /** Optional remediation hint, free-form (e.g. `"use $apply aggregation"`). */
       readonly hint?: string;
   }
+
   /** Pure constructor — keeps the optional fields off the object when absent so
    *  equality checks in tests stay tight. */
   export function makeLimitSignal(kind: LimitSignalKind, detail: string, extra?: {
@@ -2330,6 +2616,7 @@ declare module '@idaria/plugin-api' {
       observed?: number;
       hint?: string;
   }): LimitSignal;
+
   /**
    * Render a {@link LimitSignal} as a compact, machine-parseable note the agent
    * can read in the tool result. Deterministic and PII-free, so it is safe to
@@ -2337,6 +2624,7 @@ declare module '@idaria/plugin-api' {
    * empty string for an absent signal so callers can unconditionally append.
    */
   export function formatLimitSignalNote(signal: LimitSignal | undefined): string;
+
   /**
    * Append the limit note to a tool-result string, separated by a blank line.
    * No-op when there is no signal. Pure.
@@ -2358,6 +2646,7 @@ declare module '@idaria/plugin-api' {
    * to keep the seam loose (no plugin-api consumer needs to depend on the
    * Anthropic SDK).
    */
+
   export interface LocalSubAgentToolSpec {
       name: string;
       description: string;
@@ -2367,6 +2656,7 @@ declare module '@idaria/plugin-api' {
           required: string[];
       };
   }
+
   /**
    * Structured tool-result with optional postcondition-violation marker
    * (#130). `handle` returns either a bare string (legacy contract — all
@@ -2396,6 +2686,7 @@ declare module '@idaria/plugin-api' {
        */
       readonly limitSignal?: LimitSignal;
   }
+
   /**
    * Optional structured-output envelope (idaria UI, additive). The typed
    * alternative to embedding a `_pendingStructuredPayload` JSON sentinel inside
@@ -2410,6 +2701,7 @@ declare module '@idaria/plugin-api' {
       /** optional human-facing prose (rendered by non-canvas consumers). */
       readonly prose?: string;
   }
+
   export interface LocalSubAgentTool {
       spec: LocalSubAgentToolSpec;
       handle(input: unknown): Promise<string | LocalSubAgentToolResult>;
@@ -2518,6 +2810,7 @@ declare module '@idaria/plugin-api' {
    * tokenization pays off most.
    */
   export type PIIFieldType = 'PERSON' | 'EMAIL' | 'PHONE' | 'IBAN' | 'CARD' | 'ADDRESS' | 'ORG' | 'APIKEY';
+
   export interface ToolPIIField {
       /** JSON path to the PII-bearing field, e.g. `"employees[].name"`. */
       readonly path: string;
@@ -2535,6 +2828,7 @@ declare module '@idaria/plugin-api' {
       /** PII type. Defaults to `PERSON` when omitted. */
       readonly type?: PIIFieldType;
   }
+
   export interface OdooMany2OneOptions {
       /** PII type for the many2one label. Defaults to `PERSON`. */
       readonly type?: PIIFieldType;
@@ -2546,6 +2840,7 @@ declare module '@idaria/plugin-api' {
        */
       readonly recordsAt?: string;
   }
+
   /**
    * Build a {@link ToolPIIField} for a single Odoo many2one field.
    *
@@ -2558,6 +2853,7 @@ declare module '@idaria/plugin-api' {
    * so the 1:1 zip stays aligned and the record is simply skipped.
    */
   export function odooMany2OnePiiField(field: string, options?: OdooMany2OneOptions): ToolPIIField;
+
   /**
    * Build a {@link ToolPIIField} list for several Odoo many2one fields
    * at once. The common case for an HR / CRM `search_read` tool:
@@ -2605,6 +2901,7 @@ declare module '@idaria/plugin-api' {
    * A plugin opts in by exporting `selfExtend` next to `activate`:
    *   export const selfExtend: SelfExtendContract = { templates: [...], apply };
    */
+
   /**
    * The privilege sub-surface a template needs, expressed in the SAME vocabulary
    * as the host's permission surface. Every field is OPTIONAL and defaults to
@@ -2621,6 +2918,7 @@ declare module '@idaria/plugin-api' {
       readonly networkOutbound?: readonly string[];
       readonly webScanner?: boolean;
   }
+
   /** A declarative, parametric extension point a plugin supports. */
   export interface ExtensionTemplate {
       /** Stable id, e.g. `"odata.delta"`. Referenced by an approved extension. */
@@ -2639,12 +2937,14 @@ declare module '@idaria/plugin-api' {
        */
       readonly requires?: ExtensionRequiredSurface;
   }
+
   /** An operator-approved instantiation of a template. Persisted by the host and
    *  replayed into `apply()` on every activation. */
   export interface ApprovedExtension {
       readonly templateId: string;
       readonly params: Record<string, unknown>;
   }
+
   /**
    * The contract a self-extendable plugin exports as `selfExtend`. `apply` returns
    * a dispose handle the host calls on deactivation (symmetry with `activate`'s
@@ -2676,6 +2976,7 @@ declare module '@idaria/plugin-api' {
   /** Generate a fresh PKCE code-verifier. The caller MUST store this securely
    *  until the callback redeems the auth-code. */
   export function generateCodeVerifier(): string;
+
   /** Compute the S256 code-challenge for a verifier. The challenge is the value
    *  that goes into the authorize-URL; the verifier stays on the server. */
   export function computeCodeChallenge(verifier: string): string;
@@ -2774,6 +3075,7 @@ declare module '@idaria/plugin-api' {
       trackId?: string;
       clipId?: string;
   };
+
   /**
    * Stable anchor for a range within a `text` primitive. Naked numeric offsets are
    * unstable as soon as the text is patched, so the offsets are bound to a content
@@ -2798,6 +3100,7 @@ declare module '@idaria/plugin-api' {
           after: string;
       };
   }
+
   /**
    * Region addressing on `canvas-region` and `media` buffers, in buffer-native
    * (not viewport / display) coordinates so zoom + pan do not invalidate it. A
@@ -2827,24 +3130,77 @@ declare module '@idaria/plugin-api' {
   }
 
   // ──────────────────────────────────────────────────────────────────────
-  // knowledgeGraph.ts (only the types the context above references)
+  // knowledgeGraph.ts
   // ──────────────────────────────────────────────────────────────────────
 
-  export interface GraphNode {
+  /** One resumable plan from a PRIOR session. `openStepGoals` are the goals of
+   *  its still-pending/in-progress steps; `completedStepGoals` are the goals of
+   *  its `done` steps (in order) — surfaced so a resumed turn knows what NOT to
+   *  redo. A plan with BOTH completed and open steps is *interrupted* and the
+   *  recall renderer frames it as a resume hint. */
+  export interface RecalledPlan {
+      /** External id `plan:<planId>`. */
+      planId: string;
+      scope: string;
+      /** External id of the turn that wrote the plan (`plan.props.turnId`), when
+       *  it is known. A recall brings that turn's discretion labels into the
+       *  recalling turn (spec 2042 §5.11, #2194). */
+      turnId?: string;
+      strategy?: string;
+      createdAt?: string;
+      openStepGoals: string[];
+      /** Goals of the `done` steps, in order — "already completed, do not redo". */
+      completedStepGoals: string[];
+      /** The resume-from step (first open step) was `in_progress`, i.e. it may have
+       *  been mid-execution when the plan was interrupted — its effect could be
+       *  partially applied. The renderer adds a "verify before re-running" caveat. */
+      resumeFromInProgress: boolean;
+      /** The resume-from step is flagged `sideEffecting`. Combined with
+       *  `resumeFromInProgress` this is the ambiguous case `buildResumePlan` guards:
+       *  a side effect that may already have fired needs confirmation before retry. */
+      resumeFromSideEffecting: boolean;
+      doneCount: number;
+      totalCount: number;
+  }
+
+  /** One stored process matching the current message. */
+  export interface RecalledProcess {
+      /** External id `process:<scope>:<slug>`. */
       id: string;
-      type: GraphNodeType;
-      props: Readonly<Record<string, unknown>>;
-      entryType?: EntryType;
-      visibility?: Visibility;
-      tier?: Tier;
-      accessedAt?: string | null;
-      accessCount?: number;
-      decayScore?: number;
-      contentHash?: string | null;
-      manuallyAuthored?: boolean;
-      taskStatus?: TaskStatus | null;
-      /** Significance score in [0, 1]; null = not classified yet (Phase 2). */
-      significance?: number | null;
+      title: string;
+      scope: string;
+      stepCount: number;
+      score: number;
+  }
+
+  /** One curated insight (MemorableKnowledge) recalled cross-session. */
+  export interface RecalledInsight {
+      mkId: string;
+      kind: string;
+      summary: string;
+      score: number;
+      /** True when this insight comes from the always-surface DURABLE tier
+       *  (curated `manuallyAuthored` reference/decision knowledge). Durable
+       *  insights render at full length (not the fuzzy cap) so the agent can
+       *  trust recalled schema instead of re-discovering it via tools. */
+      durable?: boolean;
+      /** #1863 — the date (`YYYY-MM-DD`) of the entry's latest content: the
+       *  day a user corrected it, else the day it was created. Rendered next to
+       *  the insight so the model can order it against older turns and notes. */
+      asOf?: string;
+      /** #1863 — true when a person edited the entry's content
+       *  ({@link MEMORY_CORRECTED_AT_PROP}). Such an entry is the user's latest
+       *  word on its subject. */
+      correctedByUser?: boolean;
+  }
+
+  /** What the cross-session probe surfaced this turn. Empty arrays when a leg
+   *  found nothing or was disabled. Powers both the prompt-injected recall
+   *  blocks and the visible recall card / Teams Adaptive Card. */
+  export interface RecalledContext {
+      plans: RecalledPlan[];
+      processes: RecalledProcess[];
+      insights: RecalledInsight[];
   }
 
   export type GraphNodeType = 'Session' | 'Turn' | 'OdooEntity' | 'ConfluencePage'
@@ -2923,6 +3279,8 @@ declare module '@idaria/plugin-api' {
   /** #133 — Plan → Turn provenance. */
    | 'PLAN_OF';
 
+  export type FactSeverity = 'info' | 'warning' | 'critical';
+
   /** Memory-typing axis: long-term recall vs. how-to vs. open work item. */
   export type EntryType = 'memory' | 'process' | 'task';
 
@@ -2942,7 +3300,22 @@ declare module '@idaria/plugin-api' {
   /** Open / closed state for `entryType === 'task'` rows. */
   export type TaskStatus = 'open' | 'done';
 
-  export type FactSeverity = 'info' | 'warning' | 'critical';
+  export interface GraphNode {
+      id: string;
+      type: GraphNodeType;
+      props: Readonly<Record<string, unknown>>;
+      entryType?: EntryType;
+      visibility?: Visibility;
+      tier?: Tier;
+      accessedAt?: string | null;
+      accessCount?: number;
+      decayScore?: number;
+      contentHash?: string | null;
+      manuallyAuthored?: boolean;
+      taskStatus?: TaskStatus | null;
+      /** Significance score in [0, 1]; null = not classified yet (Phase 2). */
+      significance?: number | null;
+  }
 
   /**
    * One business entity staged into the graph outside a turn context. Mirrors
@@ -2976,6 +3349,13 @@ declare module '@idaria/plugin-api' {
       updated: number;
   }
 
+  /** Supported platform discriminators for ChannelIdentity nodes. `web` is
+   *  the admin UI (and any future end-user surface served from the same
+   *  middleware); the channelUserId there is the local `users.id` uuid. `api` is
+   *  the public chat API (#1107): the caller IS its API key (#438), so the
+   *  channelUserId there is the `key:<uuid>` ref, not a human end-user. */
+  export type ChannelKind = 'teams' | 'telegram' | 'slack' | 'discord' | 'whatsapp' | 'imessage' | 'email' | 'web' | 'api';
+
   /**
    * A single atomic fact extracted from a Turn. Subject-predicate-object triples
    * are the Haiku classifier's output shape — keep them short so they stay
@@ -3002,6 +3382,65 @@ declare module '@idaria/plugin-api' {
       factIds: string[];
       inserted: number;
       updated: number;
+  }
+
+  /**
+   * What ended up in the knowledge graph for a single turn — including
+   * deterministic transforms (privacy-strip, hint-parse) that ran even when
+   * the capture-pipeline was effectively in pass-through mode.
+   *
+   * Fields are intentionally projection-friendly: counts instead of contents,
+   * enums instead of raw text, no PII. Connectors render this object as-is
+   * without further interpretation.
+   */
+  export interface CaptureDisclosure {
+      /** Was the turn persisted to the knowledge graph at all? */
+      persisted: boolean;
+      /**
+       * Human-readable reason markers from the filter (`"privacy-strip:1"`,
+       * `"hint-override:type=process"`, `"scorer-skipped:level=minimal"`,
+       * `"dropped:significance<threshold"`). Free-form, observability only.
+       */
+      reasons: readonly string[];
+      /**
+       * Final entry-type written to the Turn node. Mirrors the
+       * `entry_type` column on `graph_nodes` introduced in migration 0007.
+       * Null when the turn was not persisted.
+       */
+      entryType: 'memory' | 'process' | 'task' | null;
+      /**
+       * Final visibility/scope. Free-form to match the `scope` column
+       * (`'private' | 'team' | 'public' | 'shared:<project>'`). Null when the
+       * turn was not persisted.
+       */
+      visibility: string | null;
+      /**
+       * Significance score in [0, 1] when the LLM scorer ran successfully.
+       * Null at `capture_level=minimal/off`, on scorer timeout, or when a
+       * capture-hint with `force="true"` short-circuited scoring.
+       */
+      significance: number | null;
+      /**
+       * Was an embedding scheduled for this turn? It is computed after the turn is
+       * answered, so `true` does not promise the vector exists yet, and a failed
+       * embedding leaves the turn on full-text search only.
+       */
+      embedded: boolean;
+      /** Number of `<private>...</private>` blocks removed before persistence. */
+      privacyBlocksStripped: number;
+      /** Number of `<palaia-hint .../>` tags consumed. */
+      hintTagsProcessed: number;
+      /**
+       * Knowledge-graph identifiers touched by this turn. Optional — meant for
+       * the inline-chat dev surface (clickable graph deep-links). Not populated
+       * today: `done` also reaches Public API clients, which have no use for
+       * internal node ids. Connectors that cannot link out MAY omit display.
+       */
+      graphRefs?: {
+          sessionId: string;
+          turnId: string;
+          entityNodeIds: readonly string[];
+      };
   }
 
   export interface GraphStats {
@@ -3087,6 +3526,33 @@ declare module '@idaria/plugin-api' {
       excludeUnprotected?: boolean;
   }
 
+  export interface FindEntitiesOptions {
+      /** Odoo/Confluence model name, e.g. `res.partner`, `hr.department`. */
+      model: string;
+      /**
+       * Exact match on the source-system record id stored in the node's
+       * `props.id` (an Odoo record id, a Confluence page id). Both sides are
+       * compared as strings after trimming, so `7` and `'7'` address the same
+       * record whether it was ingested with a numeric or a string id.
+       *
+       * This is an identity, not a search: an id that is not in the graph — or
+       * an empty one — returns `[]`, never a neighbouring record of the model.
+       * Resolve an entity handle (`hr.employee:7`) through this option; passing
+       * the id as `nameContains` would also match `17`, `70` and every display
+       * name containing it. Combinable with `nameContains` (both must hold).
+       *
+       * @since 1.21.0
+       */
+      id?: string | number;
+      /**
+       * Optional case-insensitive substring match against `displayName` or `id`.
+       * A search, not an identity — use `id` to address one record.
+       */
+      nameContains?: string;
+      /** Hard cap. Default 25, max 200. */
+      limit?: number;
+  }
+
   export interface EntityCapturedTurnsHit {
       entity: GraphNode;
       turns: Array<{
@@ -3099,7 +3565,7 @@ declare module '@idaria/plugin-api' {
   }
 
   // ──────────────────────────────────────────────────────────────────────
-  // writeCapabilities.ts (only the types the context above references)
+  // writeCapabilities.ts
   // ──────────────────────────────────────────────────────────────────────
 
   /**
@@ -3152,6 +3618,710 @@ declare module '@idaria/plugin-api' {
       };
   }
 
+  // ──────────────────────────────────────────────────────────────────────
+  // conversationMessages.ts
+  // ──────────────────────────────────────────────────────────────────────
+
+  export type ConversationMessageKind = 'created' | 'edited' | 'deleted' | 'reaction' | 'card_answer'
+  /** #2089 — what was said in a live session, as text from an authenticated
+   *  media source ({@link MessageTranscriptSegment}). `messageId` is the segment id. */
+   | 'transcript_segment';
+
+  /**
+   * #2089 (spec 2043 §5.3) — where a transcript segment comes from.
+   *
+   * `participant`: the platform delivered a media channel bound to one
+   * participant's account; the record's `author` is that principal, and the
+   * segment counts as their contribution only after they confirm exactly this
+   * revision. `shared`: a room microphone or a mixed stream; nobody is the
+   * author (the record's `author` names the media source: kind `custom`, id
+   * `media:<source>`), `speakerHint` is a hint only, and a participant may adopt
+   * exactly this revision by an authenticated message or card.
+   */
+  export interface MessageTranscriptSegment {
+      sessionId: string;
+      /** Stable for the segment; equals the record's `messageId`. */
+      segmentId: string;
+      source: 'participant' | 'shared';
+      /** Speaker recognition's guess. Never authorship. */
+      speakerHint?: string;
+  }
+
+  /**
+   * A submitted card or poll answer. For a poll: `value: { optionId }`. For a
+   * question card (#2089): `answers`, one per answered question, plus the
+   * proposal the card named. Everything except `author` of the event came back
+   * through the client: check `cardId`, proposal id and version, question ids,
+   * kinds and option ids against the card you sent, and drop what does not
+   * match.
+   */
+  export interface MessageCardAnswer {
+      cardId: string;
+      /** The raw submitted value. For a question card the channel repeats
+       *  `{ answers }` here for readers that predate `answers`. */
+      value: unknown;
+      answererVerified?: boolean;
+      proposalId?: string;
+      proposalVersion?: number;
+      answers?: readonly CardAnswerValue[];
+  }
+
+  // ──────────────────────────────────────────────────────────────────────
+  // conversationSend.ts
+  // ──────────────────────────────────────────────────────────────────────
+
+  /**
+   * A reaction an agent sets on somebody's message (spec 2043 §5.14: "recording
+   * is quiet: a reaction where the channel supports it"). Named by what it
+   * means, not by an emoji: each channel uses its own form of a thumbs-up
+   * (Teams `like`, Slack `+1`, Discord and Telegram 👍).
+   */
+  export type ConversationReaction = 'acknowledge';
+
+  // ──────────────────────────────────────────────────────────────────────
+  // nativeToolResult.ts
+  // ──────────────────────────────────────────────────────────────────────
+
+  /**
+   * Spec 2042 §5.10 (S3c) — the result of a tool a plugin registers with
+   * `ctx.tools.register` / `registerHandler`.
+   *
+   * A handler returns text, as it always could, or the same structured result a
+   * sub-agent tool returns (`LocalSubAgentToolResult`):
+   *
+   *  - `output` — the text the calling agent's model receives.
+   *  - `limitSignal` — the tool hit a structural limit (row cap, unsupported
+   *    operation, truncated page). The kernel appends a short note to `output`
+   *    so the model does not take partial data for complete (`limitSignal.ts`).
+   *  - `postcondition` — the tool's own output check failed. The kernel records
+   *    the issues on the turn's run trace; the verifier raises a
+   *    `tool_postcondition` claim for them and drives its correction loop.
+   *  - `structured` — data for a caller that reads it (the capability's
+   *    result as data, §5.10). Never sent to the model: the model sees
+   *    `output`, exactly as on the sub-agent path.
+   */
+
+  export type NativeToolResult = LocalSubAgentToolResult;
+
+  /** What a native tool handler resolves to. */
+  export type NativeToolOutput = string | NativeToolResult;
+
+  // ──────────────────────────────────────────────────────────────────────
+  // privacyReceipt.ts
+  // ──────────────────────────────────────────────────────────────────────
+
+  /** #1556 — one field a `non_personal_fields` rule sent to the model in clear. */
+  export interface OperatorClearedFieldEntry {
+      readonly toolName: string;
+      /** The field path, e.g. `department_id`. */
+      readonly field: string;
+      /** The scope the rows belonged to — an Odoo model, an uploaded dataset's
+       *  id, or `-` (contract v2). Absent on receipts written before it. */
+      readonly scope?: string;
+  }
+
+  /**
+   * One tool whose raw result the orchestrator passed through UNINTERNED this
+   * turn — i.e. the LLM saw real values, not a `[masked]` digest — because
+   * the operator set the originating plugin's `_privacy_mode` to `bypass`
+   * (Slice 2.5). Surfaced in the receipt so the user sees a transparency
+   * notice for every bypass decision the operator made.
+   *
+   * MUST stay PII-free — tool name + plugin id + count of bytes only, never
+   * the raw value that crossed the boundary.
+   */
+  export interface BypassedToolEntry {
+      /** The tool name as it appears in the LLM's `tool_use` block, e.g.
+       *  `confluence_get_page`. */
+      readonly toolName: string;
+      /** The originating plugin's agent-id (its manifest `identity.id`), e.g.
+       *  `@idaria/integration-confluence`. */
+      readonly pluginId: string;
+      /** Why the bypass fired this turn. `operator_setting` — the operator
+       *  picked `bypass` (or scoped this tool via per-tool override) on the
+       *  plugin's `_privacy_mode` setting. */
+      readonly reason: 'operator_setting';
+      /** Byte length of the raw result that bypassed the boundary — i.e.
+       *  the LLM-visible payload size. For UI transparency only. */
+      readonly bytes: number;
+  }
+
+  /**
+   * #547 / #569 — one external MCP tool that returned `structuredContent` this
+   * turn, recorded so the turn's privacy receipt accounts for it.
+   *
+   * WHY THIS IS ACCOUNTING, NOT MASKING. Privacy Shield v4's data-plane boundary
+   * is server ↔ LLM PROVIDER, not server ↔ browser. The structured payload is
+   * emitted out-of-band from `McpManager.callTool` (the `structuredSink`) and
+   * never crosses the model wire — the model still sees only the interned digest
+   * of the tool's TEXT result. So no masking is owed on this path; the browser is
+   * the trusted side and legitimately receives real values. What WAS missing
+   * (#569) is that the sidecar fires beneath every dispatcher, so structured
+   * content never appeared in the receipt or dataset accounting at all. This
+   * entry closes that: an operator auditing what a turn touched now sees the
+   * structured payload the same way they see an interned dataset or a bypass.
+   *
+   * MUST stay PII-free — tool name + server name + a byte count + a schema flag
+   * only, never the structured value itself (that is exactly what does NOT need
+   * masking, but also must not be copied into a receipt that is PII-free by
+   * construction).
+   */
+  export interface StructuredPayloadEntry {
+      /** The tool name as it appears in the LLM's `tool_use` block, e.g.
+       *  `crm_lookup_customer`. */
+      readonly toolName: string;
+      /** The operator-configured display name of the external MCP server the tool
+       *  belongs to (`cfg.name`, e.g. `Kunden-CRM`) — the MCP analogue of
+       *  `BypassedToolEntry.pluginId`, and readable in the receipt rather than the
+       *  opaque server UUID. The stable id already lives in `mcp_call_log`. */
+      readonly serverName: string;
+      /** Byte length of the `JSON.stringify`d structured payload. For UI
+       *  transparency only — never the payload itself. */
+      readonly bytes: number;
+      /** Whether tool discovery captured an `outputSchema` for this tool, i.e.
+       *  whether a deterministic renderer could bind the payload without an LLM
+       *  round-trip. Surfaced so the receipt distinguishes schema-backed
+       *  structured output from schema-less. */
+      readonly hasOutputSchema: boolean;
+  }
+
+  /**
+   * How a tool error reached a dispatch seam.
+   *
+   *  - `thrown`          — the handler threw. Its message is exception text that
+   *                        nothing sanitized (an ORM echoes the failing row), so
+   *                        it is always withheld from the model.
+   *  - `returned`        — the handler returned an `Error:`-prefixed string (the
+   *                        tool-error convention). It reaches the model through
+   *                        the shield's free-text detectors, or is withheld.
+   *  - `mcp_auth_prompt` — the MCP layer answered an unauthorized call with its
+   *                        connect prompt (`🔒 The MCP server "…`). Kernel-authored
+   *                        and carrying the Connect-card block, so it passes
+   *                        unchanged — recorded because the call did fail.
+   */
+  export type ToolErrorCarrier = 'thrown' | 'returned' | 'mcp_auth_prompt';
+
+  /**
+   * What the seam let reach the model.
+   *
+   *  - `withheld` — the error text was replaced by a data-free notice (class
+   *                 name, sanitised code, log reference).
+   *  - `redacted` — the text reached the model with every detected PII span
+   *                 replaced by `[masked:<type>]` (possibly none).
+   *  - `passed`   — the text reached the model unchanged.
+   */
+  export type ToolErrorOutcome = 'withheld' | 'redacted' | 'passed';
+
+  /**
+   * One tool error a dispatch seam handled this turn. Receipted so the user and an
+   * operator auditing the turn see that error text was withheld or redacted before
+   * it reached the model, the same way they see an interned dataset or a bypass.
+   *
+   * MUST stay PII-free — tool name, carrier, outcome, a byte count and the span
+   * TYPES that were masked; never the error text or a masked value.
+   */
+  export interface ToolErrorEntry {
+      /** The tool name as it appears in the LLM's `tool_use` block. */
+      readonly toolName: string;
+      readonly carrier: ToolErrorCarrier;
+      readonly outcome: ToolErrorOutcome;
+      /** Byte length of the ORIGINAL error text. For UI transparency only. */
+      readonly bytes: number;
+      /** Span types (+ detector id) masked in a `redacted` text. Absent otherwise. */
+      readonly redactedSpans?: readonly PromptMaskedSpanInfo[];
+  }
+
+  /**
+   * The per-turn user-facing privacy report. Emitted by `finalizeTurn` and
+   * attached to the assistant message metadata; channel renderers (Teams
+   * card, Web disclosure) consume it to build their collapsible UI.
+   *
+   * MUST stay PII-free — counts and verb names only, never a value.
+   */
+  export interface PrivacyReceipt {
+      /** Tool results interned behind the data-plane boundary this turn. */
+      readonly datasetsInterned: number;
+      /** Fields classified `sensitive-masked` across interned datasets. */
+      readonly fieldsMasked: number;
+      /** Fields classified `safe-cleartext` across interned datasets. */
+      readonly fieldsCleartext: number;
+      /** Verb names the LLM composed and the server executed this turn. */
+      readonly verbsExecuted: readonly string[];
+      /** Whether the gated pseudonym-projection layer was released this turn. */
+      readonly pseudonymProjectionUsed: boolean;
+      /**
+       * Distinct personal-identity values that reached the LLM because the
+       * requester named them in the request itself — e.g. typing an employee's
+       * name into the chat. This is NOT a leak of tool data (the v4 boundary
+       * kept that server-side); it is a transparency notice that the user
+       * themselves put a real identity on the wire to the model. `0` / absent
+       * when the user named no one. Derived from the Haiku schema classifier
+       * (which fields are personal-identity data) intersected with the user's
+       * own message — never from deny-by-default masking, so non-PII values
+       * (status codes, model names) can never inflate it.
+       */
+      readonly identityValuesOnWire?: number;
+      /**
+       * Slice 2.5 — tools whose raw results bypassed the data-plane boundary
+       * this turn, per the operator's per-plugin `_privacy_mode` setting.
+       * Absent / empty when no bypass fired (the universal default is
+       * `guarded`). PII-free: entries carry tool name + plugin id + a byte
+       * count, never a raw value.
+       */
+      readonly bypassedTools?: readonly BypassedToolEntry[];
+      /**
+       * #1556 — fields the model received in clear because the operator listed
+       * them as non-personal (privacy-guard setting `non_personal_fields`), one
+       * entry per tool and field. Absent when no such rule applied this turn.
+       * PII-free: tool name and field path only, never a value.
+       */
+      readonly operatorClearedFields?: readonly OperatorClearedFieldEntry[];
+      /**
+       * #361 — PII spans substituted with pseudonyms in the user's OWN text of
+       * this turn (the message, its ingested attachment text, live steering text)
+       * while prompt masking is on. One entry per distinct masked value, however
+       * many of the turn's model calls carried it (#1541). Absent when nothing
+       * was masked — always absent while `mask_user_prompt` is off. PII-free:
+       * entries carry the span TYPE + detector id only, never the value.
+       */
+      readonly maskedPromptSpans?: readonly PromptMaskedSpanInfo[];
+      /**
+       * #1541 — PII spans substituted with pseudonyms in text from EARLIER
+       * conversations that the turn's own model calls carried: recalled context
+       * (knowledge-graph recall, the session tail), the answers and user messages
+       * a channel replays as chat history. Masked whatever `mask_user_prompt`
+       * says (the answers) or under it (replayed user messages), and booked apart
+       * from {@link maskedPromptSpans} so a receipt never reports values from
+       * earlier turns as masked in the user's message. A value that also occurs
+       * in the user's own text counts there only. Absent when nothing was masked.
+       * PII-free: span TYPE + detector id only.
+       */
+      readonly maskedContextSpans?: readonly PromptMaskedSpanInfo[];
+      /**
+       * #1562 — the C1 name detector during this turn's free-text masking:
+       * `active` (it ran), `unconfigured` (no sidecar URL: only the C0 patterns
+       * ran, which find no person names), `failed` (configured but it failed;
+       * the rest of the turn ran on C0, so names it would have found reached the
+       * model unmasked). Absent when the turn masked no free text.
+       */
+      readonly nameDetector?: PrivacyNameDetectorTurnState;
+      /**
+       * #1557 — a tool of this turn bypassed the shield (the turn's `unprotected`
+       * flag, #1507): its answer rests on values the model saw raw. Set by the
+       * host's turn handle; absent ⇒ no bypass.
+       */
+      readonly unprotected?: boolean;
+      /**
+       * #547 / #569 — external MCP tools that returned `structuredContent` this
+       * turn. Absent / empty when no connected tool emitted structured output.
+       * NOT a masking record — the payload never crossed the model boundary (see
+       * {@link StructuredPayloadEntry}); this is the dataset-accounting entry that
+       * was missing while the sidecar fired beneath every dispatcher. PII-free:
+       * tool name + server name + byte count + schema flag only.
+       */
+      readonly structuredPayloads?: readonly StructuredPayloadEntry[];
+      /**
+       * The answer verifier's post-turn model requests (claim extraction,
+       * evidence judging), gated by this turn's privacy view. Kept apart from
+       * `maskedPromptSpans`, which covers only the turn's own model calls. Absent
+       * when the verifier sent nothing for this turn. PII-free: a request count
+       * plus span TYPE + detector id, never a value.
+       */
+      readonly verifierEgress?: VerifierEgressSummary;
+      /**
+       * Tool errors a dispatch seam withheld, redacted or passed this turn (see
+       * {@link ToolErrorEntry}). Absent / empty when no tool failed. PII-free:
+       * tool name + carrier + outcome + byte count + masked span types only.
+       */
+      readonly toolErrors?: readonly ToolErrorEntry[];
+  }
+
+  /** See {@link PrivacyReceipt.nameDetector}. */
+  export type PrivacyNameDetectorTurnState = 'active' | 'unconfigured' | 'failed';
+
+  /**
+   * Accounting for the answer verifier's model requests on one turn. The
+   * verifier runs after the turn produced its answer but before the receipt
+   * is finalised, so these requests belong to the same receipt.
+   */
+  export interface VerifierEgressSummary {
+      /** Model requests the verifier sent under this turn's privacy view. */
+      readonly requests: number;
+      /** Spans replaced with placeholders in verifier-bound text. */
+      readonly maskedSpans: readonly PromptMaskedSpanInfo[];
+  }
+
+  /** PII-free record of one masked prompt span for the receipt. */
+  export interface PromptMaskedSpanInfo {
+      readonly type: string;
+      readonly detector: string;
+  }
+
+  // ──────────────────────────────────────────────────────────────────────
+  // questionCard.ts
+  // ──────────────────────────────────────────────────────────────────────
+
+  export const CARD_QUESTION_KINDS: readonly ["single_choice", "multiple_choice", "ranking", "consent", "assignment", "text", "number", "date"];
+
+  export type CardQuestionKind = (typeof CARD_QUESTION_KINDS)[number];
+
+  export interface CardOption {
+      /** See {@link CARD_ID_PATTERN}; unique within its question. */
+      id: string;
+      label: string;
+  }
+
+  interface CardQuestionBase {
+      /** See {@link CARD_ID_PATTERN}; unique within the card. */
+      id: string;
+      label: string;
+      help?: string;
+      /** Default `true`. */
+      required?: boolean;
+  }
+
+  export type CardQuestion = CardQuestionBase & ({
+      kind: 'single_choice';
+      options: readonly CardOption[];
+  } | {
+      kind: 'multiple_choice';
+      options: readonly CardOption[];
+      min?: number;
+      max?: number;
+  } | {
+      kind: 'ranking';
+      options: readonly CardOption[];
+      /** Rank only the top n; absent = every option. */
+      ranks?: number;
+      /** One label per rank ("1st place (3 points)"). */
+      rankLabels?: readonly string[];
+  } | {
+      kind: 'consent';
+      agreeLabel?: string;
+      objectLabel?: string;
+      reasonRequiredOnObject?: boolean;
+  } | {
+      kind: 'assignment';
+      /** The members of the conversation the card is in, or a fixed list
+       *  whose option ids are channel user ids. */
+      candidates: 'conversation_members' | readonly CardOption[];
+      allowVolunteer?: boolean;
+  } | {
+      kind: 'text';
+      multiline?: boolean;
+      maxLength?: number;
+      mode?: 'replace' | 'append';
+  } | {
+      kind: 'number';
+      min?: number;
+      max?: number;
+  } | {
+      kind: 'date';
+  });
+
+  export interface QuestionCard {
+      /** See {@link CARD_ID_PATTERN}; comes back as `cardAnswer.cardId`. */
+      cardId: string;
+      /** What is being answered. An answer to another version never counts; the
+       *  receiver of the answer checks that, not the channel. */
+      proposalId?: string;
+      proposalVersion?: number;
+      title: string;
+      intro?: string;
+      /** At least one, at most what the channel declares (`CardSupport.maxQuestions`). */
+      questions: readonly CardQuestion[];
+      /** ISO 8601. Shown on the card; the channel refuses later submissions. */
+      closesAt?: string;
+      /** Whether a person may change the answer until the close. Default `true`. */
+      changeable?: boolean;
+      /** BCP 47, for the channel's own labels ("Send answer", "Change"). */
+      locale?: string;
+  }
+
+  /** What a channel declares about question cards. */
+  export interface CardSupport {
+      kinds: readonly CardQuestionKind[];
+      maxQuestions: number;
+      /** The channel can update a posted card (`updateCard`). */
+      update: boolean;
+      /** 1.88.0 — the channel shows no native cards: the kernel posts a card as
+       *  numbered text and a typed reply comes back as its answer (#2086). A
+       *  sender that explains how to answer says "reply in the chat", not "use
+       *  the card". Absent on older kernels: read it as `false`. */
+      asText?: boolean;
+  }
+
+  /** One answered question of a submission. */
+  export type CardAnswerValue = {
+      questionId: string;
+  } & ({
+      kind: 'single_choice';
+      optionId: string;
+  } | {
+      kind: 'multiple_choice';
+      optionIds: readonly string[];
+  }
+  /** Option ids, best first. */
+   | {
+      kind: 'ranking';
+      ranking: readonly string[];
+  } | {
+      kind: 'consent';
+      decision: 'agree' | 'object';
+      reason?: string;
+  } | {
+      kind: 'assignment';
+      assignee: 'self' | {
+          kind: string;
+          id: string;
+          displayName?: string;
+      };
+  } | {
+      kind: 'text';
+      text: string;
+  } | {
+      kind: 'number';
+      value: number;
+  }
+  /** ISO 8601 date (`YYYY-MM-DD`). */
+   | {
+      kind: 'date';
+      value: string;
+  });
+
+  /** What a posted card becomes. */
+  export type CardUpdate = 
+  /** The step is over: the card shows the result and no inputs. The sender
+   *  supplies the result text; a channel never computes one. */
+  {
+      state: 'closed';
+      title: string;
+      resultLines: readonly string[];
+      closedAt: string;
+  }
+  /** A corrected card, same `cardId`, still open. */
+   | {
+      state: 'open';
+      card: QuestionCard;
+  };
+
+  export type CardUpdateOutcome = {
+      outcome: 'updated';
+  } | {
+      outcome: 'unreachable';
+      code: string;
+      message: string;
+  };
+
+  // ──────────────────────────────────────────────────────────────────────
+  // sessionCapabilities.ts
+  // ──────────────────────────────────────────────────────────────────────
+
+  /**
+   * Codes a readiness report can carry. Open-ended on purpose (`code` is a
+   * string): a consumer that does not know a code still sees `ready: false` and
+   * must not start. The ones in use:
+   *
+   * - `no_identity`        the agent has no identity of its own on the channel
+   * - `app_not_installed`  its app is not installed in the conversation
+   * - `consent_missing`    installed, but it may not read every message
+   * - `cannot_post`        it cannot post there (no reference, last post failed)
+   * - `graph_forbidden`    the instance lacks the permission to check or repair
+   * - `graph_error`        the platform API answered with an error
+   * - `graph_unavailable`  the instance has no credentials for the platform API
+   * - `team_unknown`       a team channel whose team the channel has not seen yet
+   * - `unsupported_conversation`  this kind of conversation cannot be moderated
+   * - `package_outdated`   (repair) the published app lacks the permissions
+   */
+  export type ChannelReadinessCode = 'no_identity' | 'app_not_installed' | 'consent_missing' | 'cannot_post' | 'graph_forbidden' | 'graph_error' | 'graph_unavailable' | 'team_unknown' | 'unsupported_conversation' | 'package_outdated';
+
+  export interface ChannelReadinessIssue {
+      /** One of {@link ChannelReadinessCode}, or a code a newer channel added. */
+      code: ChannelReadinessCode | (string & {});
+      /** Precise, operator-readable reason. */
+      message: string;
+  }
+
+  /** Whether an agent's own identity can moderate a conversation: installed
+   *  there, allowed to read every message, able to post. */
+  export interface ChannelReadinessReport {
+      ready: boolean;
+      installed: boolean;
+      /** The agent may read messages that do not mention it (Teams: RSC
+       *  `ChatMessage.Read.Chat` consented in this chat). */
+      canReadAllMessages: boolean;
+      canPost: boolean;
+      /** Empty when `ready`. One entry per thing that is missing. */
+      missing: readonly ChannelReadinessIssue[];
+      /** `false` when the channel declares that it delivers every message but
+       *  could not check this conversation (the report then states the absence
+       *  of a known obstacle, not a verified state). Absent or `true` = checked.
+       *  A channel type that registered no readiness provider at all is NOT
+       *  ready: it reports `unsupported_conversation`. */
+      verified?: boolean;
+  }
+
+  /** What a consent repair did (Teams: upgrade the app installation in the chat
+   *  to the permissions the published app declares). */
+  export type ChannelConsentRepairOutcome = {
+      outcome: 'upgraded';
+      installationId?: string;
+      permissions?: readonly string[];
+  } | {
+      outcome: 'not_needed';
+  } | {
+      outcome: 'failed';
+      /** A {@link ChannelReadinessCode}, or `unsupported` when the channel
+       *  offers no repair. */
+      code: ChannelReadinessCode | 'unsupported' | (string & {});
+      message: string;
+  };
+
+  export type SessionInputCapability = 'text' | 'message_edits' | 'reactions' | 'card_answers' | 'presence' | 'hand_raise' | 'transcribed_speech' | 'shared_documents';
+
+  export type SessionOutputCapability = 'text' | 'mentions' | 'cards' | 'polls' | 'private_messages' | 'pinned_surface' | 'voice' | 'screen';
+
+  export interface SessionCapabilitySnapshot {
+      channelType: string;
+      conversationId: string;
+      /** The live session (meeting) the snapshot is about; absent for the
+       *  conversation's asynchronous baseline. */
+      sessionRef?: string;
+      modality: 'chat' | 'online' | 'hybrid';
+      inputs: readonly SessionInputCapability[];
+      outputs: readonly SessionOutputCapability[];
+      /** ISO 8601. */
+      capturedAt: string;
+  }
+
+  export type SessionEventKind = 'session_started' | 'session_ended' | 'participant_joined' | 'participant_left';
+
+  // ──────────────────────────────────────────────────────────────────────
+  // speaker.ts
+  // ──────────────────────────────────────────────────────────────────────
+
+  /**
+   * Who speaks, and what kind of output reaches a person (spec 2042 §5.5,
+   * ADR-0013, INV-3/4/6/7).
+   *
+   * Every user-visible message carries a {@link Speaker}: the agent the
+   * management layer routed the turn to, or `system` for a notice of the
+   * management layer itself. The harness stamps it from the routing decision;
+   * no model output can set or change it.
+   *
+   * Every output goes through one emitter and declares its {@link EmissionType}.
+   * The type decides the checks before publication:
+   *
+   * | Type       | Content                                       | Checks                                              |
+   * |------------|-----------------------------------------------|-----------------------------------------------------|
+   * | `prose`    | model-generated text                          | identity guard: deterministic layer, then model layer |
+   * | `template` | a registered template with typed engine values | template id and value types; no model call          |
+   * | `data`     | side-channel data (spec §5.13)                | discretion and audience only; never seen by a model |
+   * | `system`   | management-layer notice                       | template rules; speaker `system`                    |
+   *
+   * A path that cannot name its speaker cannot emit.
+   */
+  /** An agent speaking as itself. Stamped from the routing decision. */
+  export interface AgentSpeaker {
+      readonly kind: 'agent';
+      /** `agents.id`. */
+      readonly agentId: string;
+      /** `agents.slug`. */
+      readonly slug: string;
+      /** The agent's display name (`agent_identities.display_name`, else the slug). */
+      readonly displayName: string;
+      /** The agent's avatar, when it has one. */
+      readonly avatarUrl?: string;
+  }
+
+  /** The management layer. Not an agent: no persona, no name of its own. */
+  export interface SystemSpeaker {
+      readonly kind: 'system';
+  }
+
+  export type Speaker = AgentSpeaker | SystemSpeaker;
+
+  /**
+   * Why the management layer speaks instead of an agent. Each code is a
+   * registered `system` template; streams add codes additively.
+   *
+   * - `agent_disabled`: the addressed or bound agent is disabled (INV-7, #1880).
+   * - `agent_deleted`: the routing target is a tombstone (spec §5.10).
+   * - `agent_unknown`: an explicit address names no agent.
+   * - `agent_not_available`: the sender or channel is outside the agent's
+   *   availability (spec §5.3).
+   * - `no_agent`: nothing addressed, no selection, no binding, and the
+   *   default-agent table says `off` or has no entry (spec §5.6).
+   * - `agent_selected`: confirms a stored selection (spec §5.3).
+   * - `agent_selection_cleared`: the sender's selection was removed.
+   * - `agent_directory`: the agents available to the sender here (`/agents`).
+   * - `agent_error`: the agent's turn failed.
+   * - `missing_grant`: the turn needs a capability the agent does not hold.
+   * - `quota_exceeded`: a budget or quota stops the turn.
+   * - `identity_guard_blocked`: the identity guard refused the agent's text.
+   * - `identity_guard_unavailable`: the guard could not decide (error or
+   *   timeout); fail-closed, the text stays unpublished.
+   * - `archetype_plugin_removed`: the plugin that delivers the agent's
+   *   archetype was uninstalled; the agent is disabled and its running
+   *   processes ended without their closing documents (spec §5.10). Posted
+   *   once in each affected home conversation.
+   * - `model_unavailable`: the agent's model policy pins a primary whose
+   *   provider cannot be used now (no key, removed) and allows no fallback
+   *   (`fallback: 'none'`), so the turn fails instead of silently running on
+   *   another provider (#1877).
+   */
+  export const SYSTEM_NOTICE_CODES: readonly ["agent_disabled", "agent_deleted", "agent_unknown", "agent_not_available", "no_agent", "agent_selected", "agent_selection_cleared", "agent_directory", "agent_error", "missing_grant", "quota_exceeded", "identity_guard_blocked", "identity_guard_unavailable", "agent_own_bot", "archetype_plugin_removed", "model_unavailable"];
+
+  export type SystemNoticeCode = (typeof SYSTEM_NOTICE_CODES)[number];
+
+  /** The agent a notice names (INV-7: the notice names the agent). */
+  export interface NoticeAgentRef {
+      readonly slug: string;
+      readonly displayName: string;
+      /** Absent for an address that names no agent (`agent_unknown`). */
+      readonly agentId?: string;
+  }
+
+  /** A management-layer notice. Its speaker is always `system`. */
+  export interface SystemNotice {
+      readonly code: SystemNoticeCode;
+      /** The agent the notice is about, when it is about one. */
+      readonly agent?: NoticeAgentRef;
+      /** The rendered, localized plain text. Channels render this. */
+      readonly text: string;
+      /** The locale `text` was rendered in (`de`, `en`). */
+      readonly locale: string;
+  }
+
+  /**
+   * A colleague's contribution (spec §5.4, ADR-0379): what a consulted agent
+   * answered, verbatim. It reaches people as that agent's own message, under its
+   * own identity; the harness takes it from the agent's own output, and the
+   * consulting agent cannot remove or reword it. Never rendered as a block
+   * inside the consulting agent's message.
+   */
+  export interface Contribution {
+      /** Unique within the answer; two consultations of one agent get two ids. */
+      readonly id: string;
+      /** The consulted agent. Never `system`. */
+      readonly speaker: AgentSpeaker;
+      /** The user view of the contribution, or a faithful failure line. */
+      readonly text: string;
+      /** `failed`: the consultation or its delivery failed; shown as failed, never dropped. */
+      readonly status: ContributionStatus;
+  }
+
+  export type ContributionStatus = 'delivered' | 'failed';
+
+  /** A side-channel data payload (spec §5.13). Never seen by a model. */
+  export interface TableData {
+      readonly kind: 'table';
+      readonly columns: readonly string[];
+      readonly rows: readonly (readonly (string | number | boolean | null)[])[];
+      readonly caption?: string;
+  }
+
+  export type DataPayload = TableData;
 
   // Only the `export`ed declarations above are part of the module.
   export {};

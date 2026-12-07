@@ -77,7 +77,7 @@ liefert Tools, und der Agent spricht. Siehe
 `@idaria/plugin-api` ist der Vertrag zwischen deinem Plugin und dem Host. Er
 ist nach SemVer versioniert und wächst innerhalb von 1.x nur. Die Datei
 [`types/idaria-plugin-api.d.ts`](../../types/idaria-plugin-api.d.ts) in diesem
-Repo bildet **plugin-api 1.53.0** ab (die Version steht im Dateikopf). Jede
+Repo bildet **plugin-api 1.117.0** ab (die Version steht im Dateikopf). Jede
 Ergänzung ist im
 [`middleware/packages/plugin-api/CHANGELOG.md`](https://github.com/byte5ai/idaria/blob/main/middleware/packages/plugin-api/CHANGELOG.md)
 des idaria-Repos beschrieben.

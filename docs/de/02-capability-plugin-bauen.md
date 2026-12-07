@@ -308,12 +308,12 @@ Capability-Name, und du darfst nur Namen auflösen, die dein Manifest
 deklariert:
 
 ```yaml
-requires: ["knowledgeGraph@^1"]          # muss bereitgestellt sein, sonst scheitert die Installation
+requires: ["embeddingClient@^1"]         # muss bereitgestellt sein, sonst scheitert die Installation
 optional_requires: ["transcription@^1"]  # darf fehlen
 ```
 
 ```ts
-const graph = ctx.services.get<MyGraph>('knowledgeGraph');            // requires
+const embed = ctx.services.get<MyEmbedder>('embeddingClient');        // requires
 const stt = ctx.services.getOptional<MyStt>('transcription');          // optional_requires
 ```
 
@@ -325,6 +325,127 @@ optionale Services deshalb erst bei der ersten Nutzung auf.
 `depends_on` nennt konkrete Plugin-IDs statt Capabilities. Der Host
 installiert dein Plugin erst, wenn diese Parents installiert sind, und dein
 `ctx.secrets`/`ctx.config` liest bis zu ihren Werten durch (siehe oben).
+
+## Den Knowledge Graph nutzen
+
+Ein Plugin erreicht den Graphen auf zwei Wegen. `ctx.knowledgeGraph` ist der
+normale: Er schreibt die eigenen Entities des Plugins und durchsucht Turns.
+Den Service `knowledgeGraph@1` aus `ctx.services` brauchst du nur, um
+Stammdaten mit `findEntities` zu lesen. Beide begrenzt der Kernel (idaria
+ADR-0044, ab plugin-api 1.96.0; die Entity-System-Prüfungen aus ADR-0167 ab
+1.98.0).
+
+### `ctx.knowledgeGraph`: Entities schreiben, Turns durchsuchen
+
+`ctx.knowledgeGraph` gibt es, wenn das Manifest mindestens ein Entity-System
+deklariert:
+
+```yaml
+permissions:
+  graph:
+    entity_systems: ["acme"]
+```
+
+| Methode | Was sie tut |
+| --- | --- |
+| `ingestEntities(entities)` | Schreibt Entities. Jedes `system` muss in deinen `entity_systems` stehen, sonst `KgEntityNamespaceError`, und nichts wird geschrieben. |
+| `ingestFacts(facts)` | Schreibt Fakten. `factId` muss eine Fakt-ID sein (`fact:…`), und jede ID in `mentionedEntityIds` muss eines deiner Systeme tragen (`<system>:<model>:<id>`), sonst `KgEntityNamespaceError`. |
+| `searchTurns(opts)`, `findEntityCapturedTurns(opts)`, `getNeighbors(nodeId)` | Lesen Turns und Nachbarn, **nur innerhalb eines Turns** und nur, was die Graph-Lesegrenze des Turns zulässt. Das Ergebnis kann leer sein. Außerhalb eines Turns werfen sie `GraphServiceRefusedError` (`no-boundary`). |
+| `stats()` | Grobe Zählwerte, innerhalb und außerhalb eines Turns. |
+| `entitySystems` | Die Systeme, mit denen der Accessor angelegt wurde. |
+
+Die eigenen Namespaces des Kernels (`turn`, `session`, `user`, `fact`,
+`process`, `dataset`, jede Channel-Art, …) und jeder Wert mit Doppelpunkt
+sind nie ein Entity-System: Der Manifest-Loader streicht sie aus
+`entity_systems`. Der Graph-Provider wird bei jedem Aufruf aufgelöst; ist kein
+`knowledgeGraph`-Provider installiert, wirft ein Aufruf
+`KgServiceUnavailableError`.
+
+„Innerhalb eines Turns“ heißt: während der Kernel einen Gesprächs-Turn
+ausführt, zum Beispiel wenn der Agent deinen Tool-Handler aufruft.
+`activate()`, Jobs, Routen, Webhooks und ein Tool, das über den öffentlichen
+MCP-Endpunkt aufgerufen wird, laufen außerhalb eines Turns, ein
+Turn-Lesezugriff wirft dort:
+
+```ts
+import { GraphServiceRefusedError, type PluginContext } from '@idaria/plugin-api';
+
+async function syncCustomer(ctx: PluginContext, id: string, name: string) {
+  const kg = ctx.knowledgeGraph;
+  if (!kg) return; // keine entity_systems deklariert
+  await kg.ingestEntities([{ system: 'acme', model: 'customer', id, displayName: name }]);
+}
+
+async function earlierMentions(ctx: PluginContext, query: string) {
+  try {
+    return await ctx.knowledgeGraph?.searchTurns({ query, limit: 5 });
+  } catch (err) {
+    if (err instanceof GraphServiceRefusedError && err.reason === 'no-boundary') return [];
+    throw err;
+  }
+}
+```
+
+### `knowledgeGraph@1` über `ctx.services`: nur Stammdaten
+
+`ctx.knowledgeGraph` hat kein `findEntities`. Um Stammdaten nachzuschlagen
+(einen Odoo-Partner, eine Confluence-Seite), deklarierst du den Service und
+typisierst die eine Methode, die du aufrufst:
+
+```yaml
+requires: ["knowledgeGraph@^1"]
+```
+
+```ts
+import type { FindEntitiesOptions, GraphNode } from '@idaria/plugin-api';
+
+interface MasterData {
+  findEntities(opts: FindEntitiesOptions): Promise<GraphNode[]>;
+}
+
+const graph = ctx.services.get<MasterData>('knowledgeGraph');
+const [partner] = (await graph?.findEntities({ model: 'res.partner', id: 42 })) ?? [];
+```
+
+`ctx.services.get('knowledgeGraph')` liefert nicht den rohen Service. Den
+bekommen nur die Graph-Provider und die Kernel-Module, die die Lesegrenze
+umsetzen. Jedes andere Plugin bekommt eine begrenzte Form:
+
+| Methoden | Verhalten |
+| --- | --- |
+| `findEntities` | Geht innerhalb und außerhalb eines Turns. In einem an ein Gespräch gebundenen Turn bleiben Stammdaten, die kein Turn erfasst hat, plus Entities, die ein von der Grenze zugelassener Turn erfasst hat. |
+| `ingestEntities`, `ingestFacts`, `stats` | Wie bei `ctx.knowledgeGraph`, mit derselben Prüfung gegen `entity_systems`. |
+| `searchTurns`, `findEntityCapturedTurns`, `searchTurnsByEmbedding`, `getNeighbors`, `getSession` | Nur innerhalb eines Turns, innerhalb seiner Grenze; außerhalb eines Turns `no-boundary`. |
+| Plan-Methoden (`getPlan`, `ingestPlan`, …) | Nur innerhalb eines Turns und nur für das eigene Gespräch des Turns. Ein Plan anderswo liest sich als nicht vorhanden; ein Schreibzugriff dort wirft `out-of-scope`. |
+| Alles, was Daten über Benutzer oder Agenten hinweg liest oder ändert (Turn-Ingest, Session-Listen, kuratiertes Gedächtnis, Purges, Topics, Review-Queues, Datasets) | Wirft `kernel-only`. |
+
+Methoden, die ein Provider über den Vertrag hinaus hat, fehlen auf dem
+begrenzten Objekt.
+
+### `GraphServiceRefusedError`
+
+Die begrenzten Services und die Turn-Lesezugriffe von `ctx.knowledgeGraph`
+werfen `GraphServiceRefusedError` aus `@idaria/plugin-api`. Der Fehler trägt
+`pluginId`, `capability` (zum Beispiel `knowledgeGraph` oder
+`ctx.knowledgeGraph`), `method` und `reason`:
+
+| `reason` | Bedeutung | Was zu tun ist |
+| --- | --- | --- |
+| `no-boundary` | Ein Turn-, Session-, Nachbar-, Plan- oder Prozess-Lesezugriff oder ein Plan- oder Prozess-Schreibzugriff außerhalb eines Turns (oder bevor die Grenze des Turns gesetzt ist). | Den Lesezugriff aus einem Tool-Handler während eines Turns machen; in `activate()`, Jobs, Routen oder Webhooks keine Turns lesen. |
+| `kernel-only` | Die Methode arbeitet über Benutzer oder Agenten hinweg. Nur Kernel-Module rufen sie auf. | Nicht aus einem Plugin aufrufen. |
+| `out-of-scope` | Ein Plan-Schreibzugriff außerhalb des eigenen Gesprächs des Turns, oder ein Prozess, der in den Bereich eines anderen Agenten geschrieben wird. (Ein Plan-Lesezugriff dort liefert stattdessen nichts.) | Im aktuellen Gespräch bleiben. |
+
+### `memoryStore@1` erreicht kein privates Gedächtnis
+
+Das begrenzte `memoryStore@1` erreicht nie die privaten `/memories`-Bäume
+(`orchestrators`, `agents`, `contexts`, `sessions`, `chat-sessions`,
+`ui-prefs`, `_plugin-trees`) und keine losen Dateien an der Wurzel, weder
+innerhalb noch außerhalb eines Turns. Ein abgelehnter Pfad wirft
+`MemoryPathError`, nicht `GraphServiceRefusedError`. Ein Plugin liest `core`
+und die übrigen `_*`-Bäume und ändert nur die Top-Level-Bäume, die es unter
+`permissions.memory.trees` deklariert und besitzt
+([04](./04-manifest-und-packaging.md)). Seine eigenen Notizen laufen über
+`ctx.memory`.
 
 ## Seiten und Teams-Tabs
 
