@@ -36,11 +36,25 @@ test('refuses a compat.core without a leading lower bound', () => {
   assert.throws(() => assertSdkMatchesCompatFloor(pkg('1.120.0'), 'schema_version: "1"\n'), /must start with/);
 });
 
-test('refuses a floor that differs from the devDependency', () => {
+test('refuses a floor on npm that differs from the devDependency', () => {
   assert.throws(
-    () => assertSdkMatchesCompatFloor(pkg('1.120.0'), manifest('">=1.78.0 <2.0"')),
-    /SDK drift: the build uses @idaria\/plugin-api 1\.120\.0, but compat\.core promises hosts from 1\.78\.0/,
+    () => assertSdkMatchesCompatFloor(pkg('1.120.0'), manifest('">=1.121.0 <2.0"')),
+    /SDK drift: the build uses @idaria\/plugin-api 1\.120\.0, but compat\.core promises hosts from 1\.121\.0/,
   );
+  assert.throws(
+    () => assertSdkMatchesCompatFloor(pkg('1.121.0'), manifest('">=1.120.0 <2.0"')),
+    /SDK drift/,
+  );
+});
+
+test('only warns while the floor is below the first plugin-api on npm', () => {
+  const warnings = [];
+  const version = assertSdkMatchesCompatFloor(pkg('1.120.0'), manifest('">=1.78.0 <2.0"'), {
+    warn: (message) => warnings.push(message),
+  });
+  assert.equal(version, '1.120.0');
+  assert.equal(warnings.length, 1);
+  assert.match(warnings[0], /promises hosts from 1\.78\.0.*below 1\.120\.0/);
 });
 
 test('every example in this repo keeps its devDependency on the compat.core floor', () => {

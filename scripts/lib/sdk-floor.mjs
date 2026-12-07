@@ -14,16 +14,32 @@ const EXACT_VERSION = /^\d+\.\d+\.\d+$/;
 const COMPAT_CORE = /^compat:\s*\n(?:[ \t]+.*\n)*?[ \t]+core:\s*["']?([^"'\n]+)/m;
 /** The range must open with its lower bound: `>=x.y[.z]`. */
 const FLOOR = /^>=\s*(\d+)\.(\d+)(?:\.(\d+))?(?:\s|$)/;
+/** The first `@idaria/plugin-api` version published to npm (ADR 0405). */
+export const FIRST_NPM_PLUGIN_API = '1.120.0';
+
+/** Compares two exact `x.y.z` versions; negative, zero or positive. */
+function compareVersions(a, b) {
+  const x = a.split('.').map(Number);
+  const y = b.split('.').map(Number);
+  for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] - y[i];
+  return 0;
+}
 
 /**
  * Throws unless `pkg.devDependencies['@idaria/plugin-api']` is an exact
  * version equal to the lower bound of `compat.core` in `manifestText`.
  *
+ * Transition (owner decision 2026-12-07): npm carries plugin-api only from
+ * {@link FIRST_NPM_PLUGIN_API}, so an older plugin whose floor lies below it
+ * cannot match yet. For such a floor a difference is only reported through
+ * `warn`; once the floor is a version npm has, the two must be equal.
+ *
  * @param {{ devDependencies?: Record<string, string> }} pkg parsed package.json
  * @param {string} manifestText raw manifest.yaml
+ * @param {{ warn?: (message: string) => void }} [options]
  * @returns {string} the checked version
  */
-export function assertSdkMatchesCompatFloor(pkg, manifestText) {
+export function assertSdkMatchesCompatFloor(pkg, manifestText, { warn = console.warn } = {}) {
   const sdkVersion = pkg.devDependencies?.['@idaria/plugin-api'];
   if (!EXACT_VERSION.test(sdkVersion ?? '')) {
     throw new Error(
@@ -37,9 +53,13 @@ export function assertSdkMatchesCompatFloor(pkg, manifestText) {
   }
   const floorVersion = `${floor[1]}.${floor[2]}.${floor[3] ?? '0'}`;
   if (floorVersion !== sdkVersion) {
-    throw new Error(
-      `SDK drift: the build uses @idaria/plugin-api ${sdkVersion}, but compat.core promises hosts from ${floorVersion}. ` +
-        'Make them equal (ADR 0405): raise both to use a newer API.',
+    const message =
+      `the build uses @idaria/plugin-api ${sdkVersion}, but compat.core promises hosts from ${floorVersion} ` +
+      '(ADR 0405 §8: make them equal; raise both to use a newer API)';
+    if (compareVersions(floorVersion, FIRST_NPM_PLUGIN_API) >= 0) throw new Error(`SDK drift: ${message}`);
+    warn(
+      `warning: ${message}. The floor is below ${FIRST_NPM_PLUGIN_API}, the first version on npm, ` +
+        'so this stays a warning until the floor is raised.',
     );
   }
   return sdkVersion;
