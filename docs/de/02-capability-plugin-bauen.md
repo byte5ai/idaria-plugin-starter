@@ -332,7 +332,8 @@ Ein Plugin erreicht den Graphen auf zwei Wegen. `ctx.knowledgeGraph` ist der
 normale: Er schreibt die eigenen Entities des Plugins und durchsucht Turns.
 Den Service `knowledgeGraph@1` aus `ctx.services` brauchst du nur, um
 Stammdaten mit `findEntities` zu lesen. Beide begrenzt der Kernel (idaria
-ADR-0044, ADR-0167, ab plugin-api 1.96.0).
+ADR-0044, ab plugin-api 1.96.0; die Entity-System-Prüfungen aus ADR-0167 ab
+1.98.0).
 
 ### `ctx.knowledgeGraph`: Entities schreiben, Turns durchsuchen
 
@@ -416,7 +417,7 @@ umsetzen. Jedes andere Plugin bekommt eine begrenzte Form:
 | `ingestEntities`, `ingestFacts`, `stats` | Wie bei `ctx.knowledgeGraph`, mit derselben Prüfung gegen `entity_systems`. |
 | `searchTurns`, `findEntityCapturedTurns`, `searchTurnsByEmbedding`, `getNeighbors`, `getSession` | Nur innerhalb eines Turns, innerhalb seiner Grenze; außerhalb eines Turns `no-boundary`. |
 | Plan-Methoden (`getPlan`, `ingestPlan`, …) | Nur innerhalb eines Turns und nur für das eigene Gespräch des Turns. Ein Plan anderswo liest sich als nicht vorhanden; ein Schreibzugriff dort wirft `out-of-scope`. |
-| Alles, was Daten über Benutzer oder Agenten hinweg liest oder ändert (Turn-Ingest, Sessions, kuratiertes Gedächtnis, Purges, Topics, Review-Queues, Datasets) | Wirft `kernel-only`. |
+| Alles, was Daten über Benutzer oder Agenten hinweg liest oder ändert (Turn-Ingest, Session-Listen, kuratiertes Gedächtnis, Purges, Topics, Review-Queues, Datasets) | Wirft `kernel-only`. |
 
 Methoden, die ein Provider über den Vertrag hinaus hat, fehlen auf dem
 begrenzten Objekt.
@@ -430,9 +431,9 @@ werfen `GraphServiceRefusedError` aus `@idaria/plugin-api`. Der Fehler trägt
 
 | `reason` | Bedeutung | Was zu tun ist |
 | --- | --- | --- |
-| `no-boundary` | Ein Turn-, Session-, Nachbar-, Plan- oder Prozess-Lesezugriff außerhalb eines Turns (oder bevor die Grenze des Turns gesetzt ist). | Den Lesezugriff aus einem Tool-Handler während eines Turns machen; in `activate()`, Jobs, Routen oder Webhooks keine Turns lesen. |
+| `no-boundary` | Ein Turn-, Session-, Nachbar-, Plan- oder Prozess-Lesezugriff oder ein Plan- oder Prozess-Schreibzugriff außerhalb eines Turns (oder bevor die Grenze des Turns gesetzt ist). | Den Lesezugriff aus einem Tool-Handler während eines Turns machen; in `activate()`, Jobs, Routen oder Webhooks keine Turns lesen. |
 | `kernel-only` | Die Methode arbeitet über Benutzer oder Agenten hinweg. Nur Kernel-Module rufen sie auf. | Nicht aus einem Plugin aufrufen. |
-| `out-of-scope` | Ein Plan-Lese- oder -Schreibzugriff außerhalb des eigenen Gesprächs des Turns, oder ein Prozess, der in den Bereich eines anderen Agenten geschrieben wird. | Im aktuellen Gespräch bleiben. |
+| `out-of-scope` | Ein Plan-Schreibzugriff außerhalb des eigenen Gesprächs des Turns, oder ein Prozess, der in den Bereich eines anderen Agenten geschrieben wird. (Ein Plan-Lesezugriff dort liefert stattdessen nichts.) | Im aktuellen Gespräch bleiben. |
 
 ### `memoryStore@1` erreicht kein privates Gedächtnis
 
@@ -441,7 +442,7 @@ Das begrenzte `memoryStore@1` erreicht nie die privaten `/memories`-Bäume
 `ui-prefs`, `_plugin-trees`) und keine losen Dateien an der Wurzel, weder
 innerhalb noch außerhalb eines Turns. Ein abgelehnter Pfad wirft
 `MemoryPathError`, nicht `GraphServiceRefusedError`. Ein Plugin liest `core`
-und die `_*`-Bäume und ändert nur die Top-Level-Bäume, die es unter
+und die übrigen `_*`-Bäume und ändert nur die Top-Level-Bäume, die es unter
 `permissions.memory.trees` deklariert und besitzt
 ([04](./04-manifest-und-packaging.md)). Seine eigenen Notizen laufen über
 `ctx.memory`.

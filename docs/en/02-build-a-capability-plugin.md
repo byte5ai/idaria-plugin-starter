@@ -319,7 +319,7 @@ A plugin reaches the graph in two ways. `ctx.knowledgeGraph` is the normal
 one: it writes the plugin's own entities and searches turns. The
 `knowledgeGraph@1` service from `ctx.services` is only needed to read master
 data with `findEntities`. Both are bounded by the kernel (idaria ADR-0044,
-ADR-0167, plugin-api 1.96.0+).
+plugin-api 1.96.0+; the entity-system checks of ADR-0167, 1.98.0+).
 
 ### `ctx.knowledgeGraph`: write entities, search turns
 
@@ -401,7 +401,7 @@ get that. Every other plugin gets a bounded form:
 | `ingestEntities`, `ingestFacts`, `stats` | As on `ctx.knowledgeGraph`, with the same `entity_systems` check. |
 | `searchTurns`, `findEntityCapturedTurns`, `searchTurnsByEmbedding`, `getNeighbors`, `getSession` | Only inside a turn, within its boundary; outside a turn `no-boundary`. |
 | Plan methods (`getPlan`, `ingestPlan`, …) | Only inside a turn and only for the turn's own conversation. A plan elsewhere reads as missing; a write there throws `out-of-scope`. |
-| Everything that reads or changes data across users or agents (turn ingest, sessions, curated memory, purges, topics, review queues, datasets) | Throws `kernel-only`. |
+| Everything that reads or changes data across users or agents (turn ingest, session listing, curated memory, purges, topics, review queues, datasets) | Throws `kernel-only`. |
 
 Methods a provider has beyond the contract are not on the bounded object.
 
@@ -414,9 +414,9 @@ and `reason`:
 
 | `reason` | Meaning | What to do |
 | --- | --- | --- |
-| `no-boundary` | A turn, session, neighbour, plan or process read outside a turn (or before the turn's boundary is set). | Make the read from a tool handler during a turn; do not read turns in `activate()`, jobs, routes or webhooks. |
+| `no-boundary` | A turn, session, neighbour, plan or process read, or a plan or process write, outside a turn (or before the turn's boundary is set). | Make the read from a tool handler during a turn; do not read turns in `activate()`, jobs, routes or webhooks. |
 | `kernel-only` | The method works across users or agents. Only kernel modules call it. | Do not call it from a plugin. |
-| `out-of-scope` | A plan read or write outside the turn's own conversation, or a process written into another agent's scope. | Stay in the current conversation. |
+| `out-of-scope` | A plan write outside the turn's own conversation, or a process written into another agent's scope. (A plan read there returns nothing instead.) | Stay in the current conversation. |
 
 ### `memoryStore@1` does not reach private memory
 
@@ -424,7 +424,7 @@ The bounded `memoryStore@1` never reaches the private `/memories` trees
 (`orchestrators`, `agents`, `contexts`, `sessions`, `chat-sessions`,
 `ui-prefs`, `_plugin-trees`) or loose files at the root, inside or outside
 a turn. A refused path throws `MemoryPathError`, not
-`GraphServiceRefusedError`. A plugin reads `core` and the `_*` trees and
+`GraphServiceRefusedError`. A plugin reads `core` and the other `_*` trees and
 changes only the top-level trees it declares under `permissions.memory.trees`
 and owns ([04](./04-manifest-and-packaging.md)). Its own notes go through
 `ctx.memory`.
