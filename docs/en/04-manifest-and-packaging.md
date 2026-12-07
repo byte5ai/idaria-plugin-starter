@@ -30,7 +30,7 @@ compat:
   core: ">=1.120.0 <2.0"       # range of the HOST's @idaria/plugin-api version;
                                # checked at upload and install (default ">=1.0 <2.0").
                                # Lower bound = exact @idaria/plugin-api devDependency
-                               # (npm run build checks it). New kinds need >=1.78.0
+                               # (npm run build checks it); npm starts at 1.120.0
   node: ">=20"                 # optional
 
 depends_on: []                 # plugin ids that must be installed first; their
@@ -345,12 +345,13 @@ Rules:
 - **No `node_modules/`** — esbuild bundles your non-host deps into
   `dist/plugin.js`; the idaria SDK packages stay external, the host supplies them.
 
+- `skills/` is only for kind `skill` data; a capability plugin has no prompt-partials.
+
 Before it bundles, the build checks the SDK floor: the exact
 `@idaria/plugin-api` devDependency must equal the lower bound of
 `compat.core`. A version range (`^1.120.0`) as devDependency, a `compat.core`
 without a leading `>=x.y.z`, or two different versions stop the build with an
 error that names both.
-- `skills/` is only for kind `skill` data; a capability plugin has no prompt-partials.
 
 ## Uploading
 

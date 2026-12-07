@@ -30,7 +30,7 @@ compat:
   core: ">=1.120.0 <2.0"       # Bereich der @idaria/plugin-api-Version DES HOSTS;
                                # geprüft bei Upload und Installation (Default ">=1.0 <2.0").
                                # Untergrenze = exakte @idaria/plugin-api-devDependency
-                               # (npm run build prüft das). Neue Kinds brauchen >=1.78.0
+                               # (npm run build prüft das); npm beginnt bei 1.120.0
   node: ">=20"                 # optional
 
 depends_on: []                 # Plugin-Ids, die vorher installiert sein müssen;
@@ -359,13 +359,14 @@ Regeln:
 - **Kein `node_modules/`** — esbuild bundlet deine Nicht-Host-Deps in
   `dist/plugin.js`; die idaria-SDK-Pakete bleiben external, sie liefert der Host.
 
+- `skills/` ist nur für Daten eines `skill`-Plugins; ein Capability-Plugin
+  hat keine Prompt-Partials.
+
 Bevor er bundlet, prüft der Build die SDK-Untergrenze: Die exakte
 `@idaria/plugin-api`-devDependency muss der Untergrenze von `compat.core`
 entsprechen. Ein Versionsbereich (`^1.120.0`) als devDependency, ein
 `compat.core` ohne führendes `>=x.y.z` oder zwei verschiedene Versionen
 stoppen den Build mit einer Fehlermeldung, die beide nennt.
-- `skills/` ist nur für Daten eines `skill`-Plugins; ein Capability-Plugin
-  hat keine Prompt-Partials.
 
 ## Hochladen
 

@@ -69,10 +69,10 @@ The kernel rejects a plugin at upload that breaks them:
   to a model provider host.
 - **Network only via `ctx.http`.** The kernel sandboxes the global `fetch`
   (`PLUGIN_EGRESS_MODE`); allowed hosts are `permissions.network.outbound`.
-- **`compat.core`** is `">=1.78.0 <2.0"` or higher for anything that uses the
-  new kinds or `agent_templates`; older cores cannot load them. Its lower bound
-  equals the exact `@idaria/plugin-api` devDependency, and the build checks
-  that (see [below](#the-sdk-packages-from-npm)).
+- **`compat.core`** starts at `">=1.120.0 <2.0"` for a new plugin: its lower
+  bound equals the exact `@idaria/plugin-api` devDependency, the build checks
+  that (see [below](#the-sdk-packages-from-npm)), and 1.120.0 is the first
+  version on npm. (The new kinds and `agent_templates` need hosts from 1.78.0.)
 
 ---
 

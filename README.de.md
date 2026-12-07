@@ -49,7 +49,7 @@ Der Kernel lehnt ein Plugin beim Upload ab, das sie verletzt:
 - **Tools deklarieren `side_effects`.** Jedes mit `ctx.tools.register` registrierte Tool hat einen `capabilities`-Eintrag mit `side_effects: read | write | none`; ohne Eintrag gilt es als `unknown`. `activate` gibt `{ close }` zurück, kein Toolkit.
 - **Modelle nur über `ctx.llm`.** Keine rohen Modell-Services (`anthropicClient@1`, `llm@1`, `llmProviderPool`), kein eigener Anthropic-/OpenAI-Client, kein direkter Aufruf eines Modell-Anbieter-Hosts.
 - **Netz nur über `ctx.http`.** Der Kernel sandboxt den globalen `fetch` (`PLUGIN_EGRESS_MODE`); erlaubte Hosts stehen in `permissions.network.outbound`.
-- **`compat.core`** ist `">=1.78.0 <2.0"` oder höher für alles, was die neuen Kinds oder `agent_templates` nutzt; ältere Kerne können sie nicht laden. Die Untergrenze ist gleich der exakten `@idaria/plugin-api`-devDependency, und der Build prüft das (siehe [unten](#die-sdk-pakete-von-npm)).
+- **`compat.core`** beginnt bei einem neuen Plugin mit `">=1.120.0 <2.0"`: Die Untergrenze ist gleich der exakten `@idaria/plugin-api`-devDependency, der Build prüft das (siehe [unten](#die-sdk-pakete-von-npm)), und 1.120.0 ist die erste Version auf npm. (Die neuen Kinds und `agent_templates` brauchen Hosts ab 1.78.0.)
 
 ---
 

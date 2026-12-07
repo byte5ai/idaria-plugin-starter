@@ -102,7 +102,8 @@ kompiliert damit gegen den ältesten Host, den es zu unterstützen verspricht, u
 kann keinen Export nutzen, der diesem Host fehlt. `npm run build` prüft das und
 bricht ab bei einer Abweichung, bei einem Versionsbereich (`^1.120.0`) als
 devDependency oder bei einem `compat.core`, das nicht mit `>=x.y.z` beginnt.
-Die Beispiele nutzen `"1.120.0"` und `">=1.120.0 <2.0"`.
+Die Beispiele nutzen `"1.120.0"` und `">=1.120.0 <2.0"`; 1.120.0 ist die erste
+plugin-api-Version auf npm.
 
 Für eine neuere API hebst du beides in einer Änderung an, zum Beispiel auf
 1.125.0:

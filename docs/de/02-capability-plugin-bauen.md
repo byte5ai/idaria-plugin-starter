@@ -242,9 +242,8 @@ export async function verifyConnection(ctx: PluginContext): Promise<PluginConnec
 nimmt es deshalb nur mit einem `cause` an (`http_401`, `http_403_auth`,
 `protocol_auth_failure`); ohne wird es zu `inconclusive` herabgestuft.
 `classifyHttpAuthFailure` und `PluginConnectionVerdict` gibt es ab plugin-api
-1.35.0. Ein Plugin, das die Funktion importiert, braucht also mindestens
-1.35.0 als `@idaria/plugin-api`-devDependency und als Untergrenze von
-`compat.core` (beide sind immer gleich, siehe
+1.35.0, also in jeder Version auf npm (ab 1.120.0); `@idaria/plugin-api`-
+devDependency und Untergrenze von `compat.core` bleiben wie immer gleich (siehe
 [01](./01-erste-schritte.md#gegen-welche-idaria-version-du-baust)).
 
 Probleme, die du später bemerkst (ein Key wird im Betrieb widerrufen), meldest

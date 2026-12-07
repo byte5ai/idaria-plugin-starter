@@ -97,7 +97,8 @@ devDependency** (ADR 0405 in the idaria repo). Your plugin then compiles
 against the oldest host it claims to support and cannot use an export that host
 lacks. `npm run build` checks it and fails on a mismatch, a version range
 (`^1.120.0`) as devDependency, or a `compat.core` that does not start with
-`>=x.y.z`. The examples use `"1.120.0"` and `">=1.120.0 <2.0"`.
+`>=x.y.z`. The examples use `"1.120.0"` and `">=1.120.0 <2.0"`; 1.120.0 is
+the first plugin-api version on npm.
 
 To use a newer API, raise both in one change, for example to 1.125.0:
 
