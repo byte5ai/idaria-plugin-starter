@@ -25,13 +25,15 @@ English and one German).
 ## Build a ZIP
 
 ```bash
-npm install                 # once, from the repo root
+npm ci                      # once, from the repo root
 npm run build -w examples/tool-plugin
 # → examples/tool-plugin/out/acme-tool-hello-0.1.0.zip
 ```
 
 Upload that ZIP in the idaria admin UI (**Store → Upload**). It needs a host
-whose plugin-api is 1.78.0 or newer (`compat.core`).
+whose plugin-api is 1.120.0 or newer (`compat.core`). That floor equals the
+exact `@idaria/plugin-api` devDependency in `package.json`; the build fails
+when the two differ, so raise both together to use a newer API.
 
 ## Make it yours
 

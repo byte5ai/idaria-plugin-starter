@@ -17,6 +17,8 @@
  *   same — one code path for every plugin kind.
  *
  * Steps:
+ *   0) check the SDK floor: devDependencies["@idaria/plugin-api"] (exact)
+ *      must equal the lower bound of manifest compat.core (ADR 0405)
  *   1) esbuild bundle  → dist/plugin.js
  *   2) verify the entry exists
  *   3) stage runtime artefacts into out/<id>-<version>-package/
@@ -31,6 +33,8 @@ import { join } from 'node:path';
 
 import { build } from 'esbuild';
 
+import { assertSdkMatchesCompatFloor } from './lib/sdk-floor.mjs';
+
 const pkgRoot = process.cwd();
 
 function readJson(p) {
@@ -41,6 +45,17 @@ const pkg = readJson(join(pkgRoot, 'package.json'));
 if (!pkg.name || !pkg.version) {
   throw new Error('package.json: "name" and "version" are required');
 }
+
+// --- 0) SDK floor ----------------------------------------------------------
+// The plugin compiles against the exact @idaria/plugin-api devDependency; the
+// host accepts it from the compat.core lower bound on. Both must be the same
+// version, or the plugin could use an API the oldest accepted host lacks.
+const manifestPath = join(pkgRoot, 'manifest.yaml');
+if (!existsSync(manifestPath)) {
+  throw new Error('manifest.yaml not found next to package.json');
+}
+const sdkVersion = assertSdkMatchesCompatFloor(pkg, readFileSync(manifestPath, 'utf8'));
+console.log(`✓ SDK floor: @idaria/plugin-api ${sdkVersion} = compat.core lower bound`);
 
 // --- 1) esbuild bundle -----------------------------------------------------
 // ESM banner so any bundled CJS dependency can still call require / __dirname

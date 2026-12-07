@@ -49,7 +49,7 @@ Der Kernel lehnt ein Plugin beim Upload ab, das sie verletzt:
 - **Tools deklarieren `side_effects`.** Jedes mit `ctx.tools.register` registrierte Tool hat einen `capabilities`-Eintrag mit `side_effects: read | write | none`; ohne Eintrag gilt es als `unknown`. `activate` gibt `{ close }` zurück, kein Toolkit.
 - **Modelle nur über `ctx.llm`.** Keine rohen Modell-Services (`anthropicClient@1`, `llm@1`, `llmProviderPool`), kein eigener Anthropic-/OpenAI-Client, kein direkter Aufruf eines Modell-Anbieter-Hosts.
 - **Netz nur über `ctx.http`.** Der Kernel sandboxt den globalen `fetch` (`PLUGIN_EGRESS_MODE`); erlaubte Hosts stehen in `permissions.network.outbound`.
-- **`compat.core`** ist `">=1.78.0 <2.0"` für alles, was die neuen Kinds oder `agent_templates` nutzt; ältere Kerne können sie nicht laden.
+- **`compat.core`** ist `">=1.78.0 <2.0"` oder höher für alles, was die neuen Kinds oder `agent_templates` nutzt; ältere Kerne können sie nicht laden. Die Untergrenze ist gleich der exakten `@idaria/plugin-api`-devDependency, und der Build prüft das (siehe [unten](#die-sdk-pakete-von-npm)).
 
 ---
 
@@ -59,7 +59,7 @@ Der Kernel lehnt ein Plugin beim Upload ab, das sie verletzt:
 # Node 22 ist über .nvmrc gepinnt
 nvm use            # oder: Node >= 20 installieren
 
-npm install        # installiert die geteilte Toolchain (Workspaces)
+npm ci             # das ganze Setup: Toolchain + idaria-SDK-Pakete von npm
 
 # Beispiel wählen, Upload-ZIP bauen:
 npm run build:tool       # -> examples/tool-plugin/out/acme-tool-hello-0.1.0.zip
@@ -104,20 +104,18 @@ idaria-plugin-starter/
 ├── README.md / README.de.md     <- du bist hier
 ├── docs/en/ · docs/de/          <- vollständige Guides (zweisprachig)
 ├── scripts/build-zip.mjs        <- der esbuild->zip-Build (von den Beispielen geteilt)
+├── scripts/lib/sdk-floor.mjs    <- Prüfung SDK-Version = compat.core-Untergrenze
 ├── tsconfig.base.json           <- geteilte Compiler-Konfig
-├── types/                       <- lokale SDK-Typ-Stubs (offline kompilieren)
-│   ├── idaria-plugin-api.d.ts
-│   └── idaria-channel-sdk.d.ts
 └── examples/
     ├── tool-plugin/             <- @acme/tool-hello (Kind tool + Agent-Vorlagen)
     └── channel/                 <- @acme/channel-webhook
 ```
 
-### Zu den SDK-Typ-Stubs
+### Die SDK-Pakete von npm
 
-`@idaria/plugin-api` und `@idaria/channel-sdk` werden **vom idaria-Host zur Laufzeit bereitgestellt**. Sie liegen nicht auf npm, du installierst und bundlest sie also nicht. Damit dein Plugin trotzdem offline typecheckt, liefert dieses Repo originalgetreue Typ-Stubs in [`types/`](./types). Der Build markiert die echten Pakete als `external`, der Host liefert dann die echten Implementierungen.
+`@idaria/plugin-api` und `@idaria/channel-sdk` liegen in der öffentlichen npm-Registry. Jedes Beispiel führt die Pakete, die es importiert, als **exakte** `devDependencies` (`@idaria/plugin-api` `1.120.0`, beim Channel zusätzlich `@idaria/channel-sdk` `0.3.28`), `npm ci` ist also das ganze Setup: kein idaria-Checkout, kein Token. Sie dienen nur zum Kompilieren und Testen. Der Build hält sie `external`, die ZIP enthält kein `node_modules`, und zur Laufzeit liefert der Host seine eigene Kopie. Ein Channel braucht außerdem `@types/express`, wie der Beispiel-Channel, weil `CoreApi` seine Route-Typen aus `express` nimmt.
 
-`types/idaria-plugin-api.d.ts` bildet **`@idaria/plugin-api` 1.117.0** ab, `types/idaria-channel-sdk.d.ts` **`@idaria/channel-sdk` 0.3.26** desselben idaria-Commits: Die Module für Plugin- und Channel-Autoren sind wörtlich aus den kompilierten Deklarationen übernommen. Route-Auth-Modi (`'session' | 'public' | 'custom' | 'teams-sso'`), `TeamsSsoUser`, `verifyConnection`, `ctx.sql`, `ctx.knowledgeGraph` und der Rest von `ctx` sind also genau so typisiert, wie der Host sie definiert. Versionen und Commit stehen in den Dateiköpfen. Kopiere beide Stubs zusammen: Der Channel-Stub verweist auf den plugin-api-Stub. Er nimmt außerdem die Route-Typen von `CoreApi` aus `express`, ein Channel braucht deshalb `@types/express` als Dev-Abhängigkeit, wie der Beispiel-Channel; ohne sie werden die Typen der Route-Handler zu `any`. Ein wöchentlicher Workflow (`SDK drift check`) vergleicht beide Stubs mit idaria `main` und öffnet ein Issue, wenn sie abweichen. Welche Host-Versionen dein Plugin unterstützt, steht im Manifest unter `compat.core` ([01 · Erste Schritte](./docs/de/01-erste-schritte.md#gegen-welche-idaria-version-du-baust)).
+Die exakte `@idaria/plugin-api`-devDependency ist **gleich der Untergrenze von `compat.core`** im Manifest (ADR 0405 im idaria-Repo), ein Plugin kompiliert also gegen den ältesten Host, den es zu unterstützen verspricht. `npm run build` prüft das und bricht bei einer Abweichung ab. Für eine neuere API hebst du beides in einer Änderung an ([01 · Erste Schritte](./docs/de/01-erste-schritte.md#gegen-welche-idaria-version-du-baust)).
 
 ---
 

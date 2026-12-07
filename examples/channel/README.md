@@ -18,12 +18,15 @@ for a real platform adapter (Discord, Slack, Telegram, …).
 ## Build a ZIP
 
 ```bash
-npm install                 # once, from the repo root
+npm ci                      # once, from the repo root
 npm run build -w examples/channel
 # → examples/channel/out/acme-channel-webhook-0.1.0.zip
 ```
 
-Upload that ZIP in the idaria admin UI (**Store → Upload**).
+Upload that ZIP in the idaria admin UI (**Store → Upload**). It needs a host
+whose plugin-api is 1.120.0 or newer (`compat.core`). That floor equals the
+exact `@idaria/plugin-api` devDependency in `package.json`; the build fails
+when the two differ. `@idaria/channel-sdk` is pinned exactly as well.
 
 ## Try the flow (after install)
 
