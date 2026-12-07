@@ -151,9 +151,11 @@ same idaria commit: the plugin- and channel-authoring modules are copied
 verbatim from the compiled declarations, so route auth modes (`'session' |
 'public' | 'custom' | 'teams-sso'`), `TeamsSsoUser`, `verifyConnection`,
 `ctx.sql`, `ctx.knowledgeGraph` and the rest of `ctx` are typed exactly as the
-host defines them. The versions and commit are in the file headers. The
-channel stub takes `CoreApi`'s route types from `express`, so a channel needs
-`@types/express` as a dev dependency, as the example channel has. A weekly workflow (`SDK drift check`) compares both stubs
+host defines them. The versions and commit are in the file headers. Copy both
+stubs together: the channel stub references the plugin-api stub. It also takes
+`CoreApi`'s route types from `express`, so a channel needs `@types/express` as
+a dev dependency, as the example channel has; without it the route handler
+types become `any`. A weekly workflow (`SDK drift check`) compares both stubs
 against idaria `main` and opens an issue when they drift. State the host
 versions your plugin supports in the manifest's `compat.core`
 ([01 · Getting started](./docs/en/01-getting-started.md#which-idaria-version-you-build-against)).
