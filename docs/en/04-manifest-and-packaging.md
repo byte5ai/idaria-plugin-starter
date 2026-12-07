@@ -27,9 +27,10 @@ identity:
   categories: ["examples"]     # optional store facets
 
 compat:
-  core: ">=1.78.0 <2.0"        # range of the HOST's @idaria/plugin-api version;
+  core: ">=1.120.0 <2.0"       # range of the HOST's @idaria/plugin-api version;
                                # checked at upload and install (default ">=1.0 <2.0").
-                               # The new kinds and agent_templates need >=1.78.0
+                               # Lower bound = exact @idaria/plugin-api devDependency
+                               # (npm run build checks it); npm starts at 1.120.0
   node: ">=20"                 # optional
 
 depends_on: []                 # plugin ids that must be installed first; their
@@ -211,10 +212,13 @@ field only when you use the capability it gates.
   version, because that is what your plugin links against at runtime. The host
   refuses a ZIP whose range excludes it at upload (`package.incompatible_core`)
   and at install (`install.incompatible_core`); an invalid range is refused
-  too. Put the lower bound at the plugin-api version that added the newest
-  thing you use (each addition is listed in the idaria repo's
-  `middleware/packages/plugin-api/CHANGELOG.md`) and keep `<2.0`. Default
-  `">=1.0 <2.0"`.
+  too. The lower bound must equal the exact `@idaria/plugin-api` version in
+  `package.json` `devDependencies`, the SDK you compile against; `npm run
+  build` fails otherwise (ADR 0405). To use an API added later (each addition
+  is listed in the package's `CHANGELOG.md`), raise both together, see
+  [01](./01-getting-started.md#which-idaria-version-you-build-against). Keep
+  `<2.0`. Without `compat` the host assumes `">=1.0 <2.0"`, but the build
+  check needs the lower bound spelled out.
 - **`depends_on`** — concrete plugin ids. Installing is refused until they are
   installed, and your `ctx.secrets` / `ctx.config` resolve through their
   values (your own first), so declare a setup field only when no parent has
@@ -339,8 +343,15 @@ Rules:
 - **`dist/plugin.js` and `manifest.yaml` are mandatory**, and
   `lifecycle.entry` must point at the former.
 - **No `node_modules/`** — esbuild bundles your non-host deps into
-  `dist/plugin.js`.
+  `dist/plugin.js`; the idaria SDK packages stay external, the host supplies them.
+
 - `skills/` is only for kind `skill` data; a capability plugin has no prompt-partials.
+
+Before it bundles, the build checks the SDK floor: the exact
+`@idaria/plugin-api` devDependency must equal the lower bound of
+`compat.core`. A version range (`^1.120.0`) as devDependency, a `compat.core`
+without a leading `>=x.y.z`, or two different versions stop the build with an
+error that names both.
 
 ## Uploading
 
@@ -365,7 +376,7 @@ ZIP name (`out/<id>-<version>.zip`) changes with it.
 ## Pre-flight checklist
 
 - [ ] `identity.id` == `package.json` `name`; `version`s match.
-- [ ] `compat.core` lower bound = the plugin-api version of the newest API you use (`>=1.78.0` for the new kinds and `agent_templates`).
+- [ ] `compat.core` lower bound = the exact `@idaria/plugin-api` devDependency (the build checks it); raise both to use a newer API.
 - [ ] `identity.kind` is not `agent` or `extension`; no persona, `prompt_partial` skill or `AGENT.md`.
 - [ ] `lifecycle.entry: "dist/plugin.js"`.
 - [ ] Every registered tool has a matching `capabilities` entry with `side_effects`.

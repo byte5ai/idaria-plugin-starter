@@ -27,10 +27,11 @@ identity:
 
 # Checked against the HOST's @idaria/plugin-api version when the ZIP is
 # uploaded and when it is installed; outside the range the host refuses the
-# package. The third argument of ctx.routes.register (auth/body) exists since
-# plugin-api 1.1.0.
+# package. The lower bound MUST equal the exact @idaria/plugin-api version in
+# package.json devDependencies; `npm run build` fails otherwise (ADR 0405).
+# To use a newer API, raise both together.
 compat:
-  core: ">=1.1.0 <2.0"
+  core: ">=1.120.0 <2.0"
   node: ">=20"
 
 depends_on: []

@@ -215,11 +215,15 @@ Mock-Daten zurück, wenn `ctx.smokeMode` true ist.
 
 Der Host löst die Bare-Imports eines Plugins gegen sein **eigenes**
 `node_modules` auf. Alles, was er nicht ohnehin mitliefert — `discord.js`,
-`@slack/web-api`, dein SDK — muss in `dist/plugin.js` **gebundelt** werden.
-Darum nutzt der Build esbuild statt schlichtes `tsc`: Es inlinet deine
-Nicht-Host-Abhängigkeiten und lässt nur die host-bereitgestellten Peers
-(`@idaria/*`, `express`) external. Das kriegst du geschenkt — `npm install` das
-SDK als normale `dependency` und führ `npm run build` aus.
+`@slack/web-api`, das SDK deiner Plattform — muss in `dist/plugin.js`
+**gebundelt** werden. Darum nutzt der Build esbuild statt schlichtes `tsc`: Es
+inlinet deine Nicht-Host-Abhängigkeiten und lässt nur die host-bereitgestellten
+Peers (`@idaria/*`, `express`) external. Das kriegst du geschenkt — `npm
+install` das Plattform-SDK als normale `dependency` und führ `npm run build`
+aus. Die idaria-SDK-Pakete (`@idaria/plugin-api`, `@idaria/channel-sdk`) sind
+der umgekehrte Fall: exakte `devDependencies` von npm zum Kompilieren, nie
+gebundelt, zur Laufzeit liefert sie der Host (siehe
+[01](./01-erste-schritte.md#gegen-welche-idaria-version-du-baust)).
 
 ## Capabilities & Adapters
 

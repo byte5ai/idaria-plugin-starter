@@ -15,12 +15,14 @@ This page gets you from a fresh clone to an uploadable ZIP.
 git clone https://github.com/byte5ai/idaria-plugin-starter.git
 cd idaria-plugin-starter
 nvm use
-npm install
+npm ci
 ```
 
-`npm install` sets up an npm **workspace**: the shared toolchain
-(`typescript`, `esbuild`, `@types/node`) lives at the root and every example
-under `examples/*` reuses it.
+`npm ci` is the whole setup. It installs an npm **workspace**: the shared
+toolchain (`typescript`, `esbuild`, `@types/node`) lives at the root, and
+every example under `examples/*` gets the idaria SDK packages it compiles
+against (`@idaria/plugin-api`, and `@idaria/channel-sdk` for a channel) from
+the public npm registry. No idaria checkout, no token.
 
 ## The mental model
 
@@ -60,8 +62,9 @@ You never reach for globals like `process.env` or raw `fetch` (the kernel sandbo
 
 Optional accessors (`ctx.http`, `ctx.llm`, …) are `undefined`
 unless the manifest declares the permission that gates them. Guard with
-`if (ctx.http)`. The full surface is in
-[`types/idaria-plugin-api.d.ts`](../../types/idaria-plugin-api.d.ts).
+`if (ctx.http)`. The full surface is in the declarations of
+[`@idaria/plugin-api`](https://www.npmjs.com/package/@idaria/plugin-api)
+(`node_modules/@idaria/plugin-api/dist/index.d.ts` after `npm ci`).
 
 ## What kind of plugin you build
 
@@ -74,21 +77,42 @@ tools and the agent speaks. See [02](./02-build-a-capability-plugin.md#what-a-pl
 ## Which idaria version you build against
 
 `@idaria/plugin-api` is the contract between your plugin and the host. It
-is versioned with SemVer and only grows within 1.x. This repo's
-[`types/idaria-plugin-api.d.ts`](../../types/idaria-plugin-api.d.ts) mirrors
-**plugin-api 1.117.0** (the version is in the file header). The changelog of
-every addition is
+is versioned with SemVer and only grows within 1.x. It is published on npm,
+and each example pins it as an **exact** `devDependency` (this repo:
+**`@idaria/plugin-api` 1.120.0**, plus **`@idaria/channel-sdk` 0.3.28** in the
+channel). The package ships its `CHANGELOG.md`; the source is
 [`middleware/packages/plugin-api/CHANGELOG.md`](https://github.com/byte5ai/idaria/blob/main/middleware/packages/plugin-api/CHANGELOG.md)
 in the idaria repo.
 
-At runtime your plugin links against the **host's** plugin-api, which may be
-older than the one you compiled against. Say which versions you support in
-`compat.core`: the host checks the range against its own plugin-api version
-when the ZIP is uploaded and again at install, and refuses the package
-outside it (`package.incompatible_core` / `install.incompatible_core`). Set
-the lower bound to the plugin-api version that introduced the newest thing
-you use, for example `">=1.51.0 <2.0"` for `auth: 'teams-sso'`; the new kinds and `agent_templates` need `">=1.78.0 <2.0"`. Omitting
-`compat` means `">=1.0 <2.0"`.
+The SDK packages are only for compiling and testing. The build keeps them
+`external`, the ZIP carries no `node_modules`, and at runtime your plugin links
+against the **host's** plugin-api, which may be older than the one you compiled
+against. Say which versions you support in `compat.core`: the host checks the
+range against its own plugin-api version when the ZIP is uploaded and again at
+install, and refuses the package outside it (`package.incompatible_core` /
+`install.incompatible_core`).
+
+**The lower bound of `compat.core` equals the exact `@idaria/plugin-api`
+devDependency** (ADR 0405 in the idaria repo). Your plugin then compiles
+against the oldest host it claims to support and cannot use an export that host
+lacks. `npm run build` checks it and fails on a mismatch, a version range
+(`^1.120.0`) as devDependency, or a `compat.core` that does not start with
+`>=x.y.z`. The examples use `"1.120.0"` and `">=1.120.0 <2.0"`; 1.120.0 is
+the first plugin-api version on npm.
+
+To use a newer API, raise both in one change, for example to 1.125.0:
+
+```bash
+npm install -D -E -w examples/tool-plugin @idaria/plugin-api@1.125.0
+# then in examples/tool-plugin/manifest.yaml:  core: ">=1.125.0 <2.0"
+npm run typecheck && npm run build
+```
+
+A channel raises `@idaria/channel-sdk` the same way when it needs a newer
+channel API; it has no floor check of its own. Hosts older than the new floor
+then refuse the plugin, so raise it only when you use what the new version
+adds. A new version is on npm once the idaria release that contains it is
+published.
 
 ## Build a ZIP
 

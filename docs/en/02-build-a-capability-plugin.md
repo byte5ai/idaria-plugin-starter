@@ -231,8 +231,10 @@ export async function verifyConnection(ctx: PluginContext): Promise<PluginConnec
 accepts it with a `cause` (`http_401`, `http_403_auth`,
 `protocol_auth_failure`); without one it is demoted to `inconclusive`.
 `classifyHttpAuthFailure` and `PluginConnectionVerdict` are runtime/type
-exports of plugin-api 1.35.0, so a plugin that imports the function needs
-`compat.core: ">=1.35.0 <2.0"`.
+exports since plugin-api 1.35.0, so every version on npm (from 1.120.0) has
+them; the `@idaria/plugin-api` devDependency and the `compat.core` floor stay
+equal as always (see
+[01](./01-getting-started.md#which-idaria-version-you-build-against)).
 
 For problems you notice later (a key revoked while running), report them
 yourself: `ctx.status.report({ state: 'error', title, detail })`, and
@@ -502,7 +504,7 @@ ctx.uiRoutes.register({ routeId: 'greetings', path: '/teams/greetings', title: '
 
 ```yaml
 compat:
-  core: ">=1.78.0 <2.0"      # 1.51.0 is the floor for Teams SSO alone
+  core: ">=1.120.0 <2.0"     # = the @idaria/plugin-api devDependency; Teams SSO alone needs 1.51.0
 permissions:
   public_paths:
     - "/p/tool-hello/teams"

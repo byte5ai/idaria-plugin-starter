@@ -211,11 +211,15 @@ true.
 ## Why channels must bundle
 
 The host resolves a plugin's bare imports against **its own** `node_modules`.
-Anything it doesn't already ship — `discord.js`, `@slack/web-api`, your SDK —
-must be **bundled** into `dist/plugin.js`. That's why the build uses esbuild,
-not plain `tsc`: it inlines your non-host dependencies and keeps only the
-host-provided peers (`@idaria/*`, `express`) external. You get this for free —
-just `npm install` the SDK as a normal `dependency` and run `npm run build`.
+Anything it doesn't already ship — `discord.js`, `@slack/web-api`, your
+platform SDK — must be **bundled** into `dist/plugin.js`. That's why the build
+uses esbuild, not plain `tsc`: it inlines your non-host dependencies and keeps
+only the host-provided peers (`@idaria/*`, `express`) external. You get this
+for free — just `npm install` the platform SDK as a normal `dependency` and run
+`npm run build`. The idaria SDK packages (`@idaria/plugin-api`,
+`@idaria/channel-sdk`) are the opposite case: exact `devDependencies` from npm
+to compile against, never bundled, supplied by the host at runtime (see
+[01](./01-getting-started.md#which-idaria-version-you-build-against)).
 
 ## Capabilities & adapters
 

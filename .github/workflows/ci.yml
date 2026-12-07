@@ -1,0 +1,31 @@
+name: CI
+
+# The examples compile against the SDK packages from npm (@idaria/plugin-api,
+# @idaria/channel-sdk) at the exact devDependency versions, so `npm ci` is the
+# whole setup: no idaria checkout, no secret. `npm run build` also checks that
+# each example's @idaria/plugin-api devDependency equals the lower bound of its
+# manifest's compat.core (ADR 0405 in byte5ai/idaria).
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: test, typecheck, build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: '.nvmrc'
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run typecheck
+      - run: npm run build

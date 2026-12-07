@@ -13,11 +13,6 @@
     "skipLibCheck": true,
     "resolveJsonModule": true,
     "declaration": false,
-    "sourceMap": false,
-    "baseUrl": ".",
-    "paths": {
-      "@idaria/plugin-api": ["./types/idaria-plugin-api.d.ts"],
-      "@idaria/channel-sdk": ["./types/idaria-channel-sdk.d.ts"]
-    }
+    "sourceMap": false
   }
 }

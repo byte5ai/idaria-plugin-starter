@@ -69,8 +69,10 @@ The kernel rejects a plugin at upload that breaks them:
   to a model provider host.
 - **Network only via `ctx.http`.** The kernel sandboxes the global `fetch`
   (`PLUGIN_EGRESS_MODE`); allowed hosts are `permissions.network.outbound`.
-- **`compat.core`** is `">=1.78.0 <2.0"` for anything that uses the new kinds
-  or `agent_templates`; older cores cannot load them.
+- **`compat.core`** starts at `">=1.120.0 <2.0"` for a new plugin: its lower
+  bound equals the exact `@idaria/plugin-api` devDependency, the build checks
+  that (see [below](#the-sdk-packages-from-npm)), and 1.120.0 is the first
+  version on npm. (The new kinds and `agent_templates` need hosts from 1.78.0.)
 
 ---
 
@@ -82,7 +84,7 @@ The kernel rejects a plugin at upload that breaks them:
 # Node 22 is pinned via .nvmrc
 nvm use            # or: install Node >= 20
 
-npm install        # installs the shared toolchain (workspaces)
+npm ci             # the whole setup: toolchain + idaria SDK packages from npm
 
 # Pick an example, build its upload ZIP:
 npm run build:tool       # → examples/tool-plugin/out/acme-tool-hello-0.1.0.zip
@@ -128,36 +130,28 @@ idaria-plugin-starter/
 ├── README.md / README.de.md     ← you are here
 ├── docs/en/ · docs/de/          ← full guides (bilingual)
 ├── scripts/build-zip.mjs        ← the esbuild→zip build (shared by examples)
+├── scripts/lib/sdk-floor.mjs    ← SDK version = compat.core floor check
 ├── tsconfig.base.json           ← shared compiler config
-├── types/                       ← local SDK type stubs (compile offline)
-│   ├── idaria-plugin-api.d.ts
-│   └── idaria-channel-sdk.d.ts
 └── examples/
     ├── tool-plugin/             ← @acme/tool-hello (kind tool + agent templates)
     └── channel/                 ← @acme/channel-webhook
 ```
 
-### About the SDK type stubs
+### The SDK packages from npm
 
-`@idaria/plugin-api` and `@idaria/channel-sdk` are **provided by the idaria
-host at runtime**. They are not published to npm, so you neither install nor
-bundle them. To let your plugin typecheck offline, this repo ships faithful
-type stubs in [`types/`](./types). The build marks the real packages as
-`external`, so the host supplies the genuine implementations.
+`@idaria/plugin-api` and `@idaria/channel-sdk` are published on the public
+npm registry. Each example lists the ones it imports as **exact**
+`devDependencies` (`@idaria/plugin-api` `1.120.0`, plus `@idaria/channel-sdk`
+`0.3.28` in the channel), so `npm ci` is the whole setup: no idaria checkout,
+no token. They are only for compiling and testing. The build keeps them
+`external`, the ZIP carries no `node_modules`, and at runtime the host supplies
+its own copy. A channel also needs `@types/express`, as the example channel
+has, because `CoreApi` takes its route types from `express`.
 
-`types/idaria-plugin-api.d.ts` mirrors **`@idaria/plugin-api` 1.117.0** and
-`types/idaria-channel-sdk.d.ts` mirrors **`@idaria/channel-sdk` 0.3.26** of the
-same idaria commit: the plugin- and channel-authoring modules are copied
-verbatim from the compiled declarations, so route auth modes (`'session' |
-'public' | 'custom' | 'teams-sso'`), `TeamsSsoUser`, `verifyConnection`,
-`ctx.sql`, `ctx.knowledgeGraph` and the rest of `ctx` are typed exactly as the
-host defines them. The versions and commit are in the file headers. Copy both
-stubs together: the channel stub references the plugin-api stub. It also takes
-`CoreApi`'s route types from `express`, so a channel needs `@types/express` as
-a dev dependency, as the example channel has; without it the route handler
-types become `any`. A weekly workflow (`SDK drift check`) compares both stubs
-against idaria `main` and opens an issue when they drift. State the host
-versions your plugin supports in the manifest's `compat.core`
+The exact `@idaria/plugin-api` devDependency **equals the lower bound of the
+manifest's `compat.core`** (ADR 0405 in the idaria repo), so a plugin compiles
+against the oldest host it claims to support. `npm run build` checks it and
+fails on a mismatch. To use a newer API, raise both in one change
 ([01 · Getting started](./docs/en/01-getting-started.md#which-idaria-version-you-build-against)).
 
 ---
