@@ -76,7 +76,7 @@ tools and the agent speaks. See [02](./02-build-a-capability-plugin.md#what-a-pl
 `@idaria/plugin-api` is the contract between your plugin and the host. It
 is versioned with SemVer and only grows within 1.x. This repo's
 [`types/idaria-plugin-api.d.ts`](../../types/idaria-plugin-api.d.ts) mirrors
-**plugin-api 1.53.0** (the version is in the file header). The changelog of
+**plugin-api 1.117.0** (the version is in the file header). The changelog of
 every addition is
 [`middleware/packages/plugin-api/CHANGELOG.md`](https://github.com/byte5ai/idaria/blob/main/middleware/packages/plugin-api/CHANGELOG.md)
 in the idaria repo.

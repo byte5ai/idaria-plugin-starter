@@ -145,12 +145,15 @@ bundle them. To let your plugin typecheck offline, this repo ships faithful
 type stubs in [`types/`](./types). The build marks the real packages as
 `external`, so the host supplies the genuine implementations.
 
-`types/idaria-plugin-api.d.ts` mirrors **`@idaria/plugin-api` 1.53.0**: the
-plugin-authoring modules are copied verbatim from that version's compiled
-declarations, so route auth modes (`'session' | 'public' | 'custom' |
-'teams-sso'`), `TeamsSsoUser`, `verifyConnection`, `ctx.sql` and the rest of
-`ctx` are typed exactly as the host defines them. The version and commit are
-in the file header. A weekly workflow (`SDK drift check`) compares both stubs
+`types/idaria-plugin-api.d.ts` mirrors **`@idaria/plugin-api` 1.117.0** and
+`types/idaria-channel-sdk.d.ts` mirrors **`@idaria/channel-sdk` 0.3.26** of the
+same idaria commit: the plugin- and channel-authoring modules are copied
+verbatim from the compiled declarations, so route auth modes (`'session' |
+'public' | 'custom' | 'teams-sso'`), `TeamsSsoUser`, `verifyConnection`,
+`ctx.sql`, `ctx.knowledgeGraph` and the rest of `ctx` are typed exactly as the
+host defines them. The versions and commit are in the file headers. The
+channel stub takes `CoreApi`'s route types from `express`, so a channel needs
+`@types/express` as a dev dependency, as the example channel has. A weekly workflow (`SDK drift check`) compares both stubs
 against idaria `main` and opens an issue when they drift. State the host
 versions your plugin supports in the manifest's `compat.core`
 ([01 · Getting started](./docs/en/01-getting-started.md#which-idaria-version-you-build-against)).
