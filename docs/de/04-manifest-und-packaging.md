@@ -85,8 +85,8 @@ permissions:                   # Least-Privilege; weggelassen = verweigert
     reads:  []                           # Node-Labels, z. B. "Turn", "Person"
     writes: []
     entity_systems: []                   # plugin-eigene KG-Namespaces, akzeptiert von
-                                         # ctx.knowledgeGraph.ingestEntities;
-                                         # "odoo"/"confluence" reserviert (gestrippt)
+                                         # ctx.knowledgeGraph.ingestEntities; Kernel-
+                                         # Namespaces ("turn", ...) werden gestrichen
   network:
     outbound: []                         # Hosts, "*.x.com" = eine Subdomain-Ebene;
                                          # nicht leer → ctx.http existiert. Netz NUR über
@@ -273,9 +273,14 @@ ein Feld nur, wenn du die Capability nutzt, die es gated.
   `LlmModelNotAllowedError`. `complete()` nimmt außerdem `outputFormat`
   (JSON-Schema, ab 1.22.0) und einen erzwungenen Tool-Aufruf (`tools` +
   `toolChoice`, ab 1.44.0).
-- **`permissions.graph.entity_systems`** — plugin-eigene KG-Namespaces,
-  akzeptiert von `ctx.knowledgeGraph.ingestEntities`. `odoo` / `confluence`
-  sind host-reserviert und werden stillschweigend gestrippt.
+- **`permissions.graph.entity_systems`** — die KG-Namespaces, in die das
+  Plugin Entities und Fakten schreibt, über `ctx.knowledgeGraph` oder den
+  Service `knowledgeGraph@1`; ein Schreibzugriff in ein anderes System wirft
+  `KgEntityNamespaceError`. `odoo` und `confluence` deklariert das Plugin, das
+  sie schreibt, wie jedes andere System. Die eigenen Namespaces des Kernels
+  (`turn`, `session`, `fact`, jede Channel-Art, …) und Werte mit Doppelpunkt
+  werden gestrichen (idaria ADR-0167). Siehe
+  [Den Knowledge Graph nutzen](./02-capability-plugin-bauen.md#den-knowledge-graph-nutzen).
 - **`permissions.secrets.runtime_write: true`** — erlaubt dem Plugin, Vault-
   Secrets zur Laufzeit zu schreiben (`ctx.secrets.set`), nicht nur
   Install-Zeit-Felder zu lesen.

@@ -3526,6 +3526,33 @@ declare module '@idaria/plugin-api' {
       excludeUnprotected?: boolean;
   }
 
+  export interface FindEntitiesOptions {
+      /** Odoo/Confluence model name, e.g. `res.partner`, `hr.department`. */
+      model: string;
+      /**
+       * Exact match on the source-system record id stored in the node's
+       * `props.id` (an Odoo record id, a Confluence page id). Both sides are
+       * compared as strings after trimming, so `7` and `'7'` address the same
+       * record whether it was ingested with a numeric or a string id.
+       *
+       * This is an identity, not a search: an id that is not in the graph — or
+       * an empty one — returns `[]`, never a neighbouring record of the model.
+       * Resolve an entity handle (`hr.employee:7`) through this option; passing
+       * the id as `nameContains` would also match `17`, `70` and every display
+       * name containing it. Combinable with `nameContains` (both must hold).
+       *
+       * @since 1.21.0
+       */
+      id?: string | number;
+      /**
+       * Optional case-insensitive substring match against `displayName` or `id`.
+       * A search, not an identity — use `id` to address one record.
+       */
+      nameContains?: string;
+      /** Hard cap. Default 25, max 200. */
+      limit?: number;
+  }
+
   export interface EntityCapturedTurnsHit {
       entity: GraphNode;
       turns: Array<{

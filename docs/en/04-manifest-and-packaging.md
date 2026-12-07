@@ -84,8 +84,8 @@ permissions:                   # least-privilege; omitted = denied
     reads:  []                           # node labels, e.g. "Turn", "Person"
     writes: []
     entity_systems: []                   # plugin-owned KG namespaces accepted by
-                                         # ctx.knowledgeGraph.ingestEntities;
-                                         # "odoo"/"confluence" reserved (stripped)
+                                         # ctx.knowledgeGraph.ingestEntities; kernel
+                                         # namespaces ("turn", ...) are dropped
   network:
     outbound: []                         # hosts, "*.x.com" = one subdomain level;
                                          # non-empty → ctx.http exists. Network ONLY
@@ -266,9 +266,14 @@ field only when you use the capability it gates.
   plugin reaches a model (the host pays, no API key in the plugin); a model outside the list throws
   `LlmModelNotAllowedError`. `complete()` also takes `outputFormat` (JSON
   schema, 1.22.0+) and a forced tool call (`tools` + `toolChoice`, 1.44.0+).
-- **`permissions.graph.entity_systems`** — plugin-owned KG namespaces accepted
-  by `ctx.knowledgeGraph.ingestEntities`. `odoo` / `confluence` are
-  host-reserved and silently stripped.
+- **`permissions.graph.entity_systems`** — the KG namespaces the plugin
+  writes entities and facts into, through `ctx.knowledgeGraph` or the
+  `knowledgeGraph@1` service; a write into another system throws
+  `KgEntityNamespaceError`. `odoo` and `confluence` are declared like any
+  other system by the plugin that writes them. The kernel's own namespaces
+  (`turn`, `session`, `fact`, every channel kind, …) and values with a colon
+  are dropped (idaria ADR-0167). See
+  [Using the knowledge graph](./02-build-a-capability-plugin.md#using-the-knowledge-graph).
 - **`permissions.secrets.runtime_write: true`** — lets the plugin write vault
   secrets at runtime (`ctx.secrets.set`), not just read install-time fields.
 - **`permissions.flows: true`** — unlocks the Conductor flow toolkit.
