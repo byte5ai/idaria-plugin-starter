@@ -259,6 +259,83 @@ ein Feld nur, wenn du die Capability nutzt, die es gated.
   einen Baum benutzt, besitzt ihn; jedes andere bekommt `MemoryPathError`.
   Jedes Plugin liest `core` und die `_*`-Bäume und ändert keinen davon
   (idaria ADR-0256).
+- **`permissions.sql.tables`** — die Tabellen, die dir gehören, und was ein
+  User-Purge mit den Zeilen einer Person darin tut (idaria ADR-0426,
+  `@idaria/plugin-api` >= 1.133.0; ein älterer Host ignoriert den Schlüssel).
+  Liste **jede** Tabelle, auch die ohne Personendaten (`person: none`); eine
+  Tabelle mit Daten und ohne Eintrag meldet der Kernel dem Operator als
+  „enthält Daten, die dieser Purge nicht erreicht“. Pro Tabelle:
+  `person.keys` (`column`, optional `json_path` für einen Wert in jsonb und
+  eine `form`: `idaria_user_id`, `account_id`, `channel_identity`,
+  `channel_user_id`, `aad_object_id`, `principal`, `routing_principal`,
+  `email`) und eine `action`: `delete` löscht die Zeile; `anonymize` behält sie
+  und wendet `set` je Spalte an (`null`, `{ value: "Text" }` oder `pseudonym`;
+  jede Key-Spalte braucht einen `set`-Eintrag). Gruppendaten (eine Abstimmung,
+  ein Abschluss) gehören auf `anonymize`, persönliche Datensätze auf `delete`.
+  `free_text` nennt Prosa-Spalten; der Purge durchsucht sie nicht. Namen
+  passen auf `^[a-z_][a-z0-9_]{0,62}$`. Kindtabellen vor Elterntabellen
+  listen: der Kernel führt die Liste der Reihe nach aus. Ein Name liegt unter
+  deinem `plg_`-Präfix, wird von deinen Migrationen angelegt oder liegt
+  außerhalb jedes `plg_`-Präfixes; nie eine Kernel-Tabelle oder die eines
+  anderen Plugins. Eine fehlerhafte Deklaration lässt die Aktivierung mit
+  `plugin.person_data_invalid` scheitern. Der Kernel speichert die
+  Deklaration, der Purge erreicht deine Daten also auch nach dem Deinstallieren.
+
+  ```yaml
+  permissions:
+    sql:
+      ledger: plg_acme_notes_migrations
+      tables:
+        - name: plg_acme_notes_comments       # wird mit der Person gelöscht
+          person:
+            keys: [{ column: author_principal, form: principal }]
+            action: delete
+        - name: plg_acme_notes_participants   # die Zeile bleibt, die Person geht
+          person:
+            keys:
+              - { column: principal_id, form: principal }
+              - { column: email, form: email }
+            action: anonymize
+            set: { principal_id: pseudonym, display_name: { value: "entfernt" }, email: null }
+            free_text: [note]
+        - name: plg_acme_notes_settings       # keine Personendaten
+          person: none
+  ```
+
+  Vertragstest (`node --test`), damit ein Tippfehler in deiner CI auffällt und
+  nicht in einem Purge:
+
+  ```ts
+  import { parseSqlTablesDeclaration } from '@idaria/plugin-api';
+  import { parse } from 'yaml';
+  import { readFileSync } from 'node:fs';
+  import { test } from 'node:test';
+  import assert from 'node:assert/strict';
+
+  test('Personendaten-Deklaration ist gültig und vollständig', () => {
+    const manifest = parse(readFileSync('manifest.yaml', 'utf8'));
+    const { tables, issues } = parseSqlTablesDeclaration(manifest.permissions.sql.tables);
+    assert.deepEqual(issues, []);
+    // jede Tabelle deiner Migrationen steht in der Deklaration
+    assert.deepEqual(tables.map((t) => t.name).sort(), [
+      'plg_acme_notes_comments',
+      'plg_acme_notes_participants',
+      'plg_acme_notes_settings',
+    ]);
+  });
+  ```
+
+  `parseSqlTablesDeclaration` steckt in `@idaria/plugin-api` 1.133.0, das erst
+  auf npm liegt, wenn der idaria-Core-Release mit ADR-0426 veröffentlicht ist;
+  hebe dann die devDependency (und `compat.core`) an.
+- **`permissions.memory.person_paths`** — Dateien oder Ordner je Person in
+  deinen eigenen Memory-Bäumen, die ein User-Purge löscht, z. B.
+  `["pairings/{channel_user_id}.json"]`. Eine Vorlage beginnt mit einem deiner
+  `permissions.memory.trees`, hat genau einen `{form}`-Platzhalter (eine Form
+  aus der Liste oben, nicht im ersten Segment) und kein `..`. Nur Löschen. Eine
+  Datei mit mehreren Personen (`members.json`) ist nicht erreichbar: lege eine
+  Datei je Person an oder nimm eine Tabelle. `parsePersonPathsDeclaration`
+  liest sie.
 - **`jobs`** — geplante Background-Arbeit (`{ name, schedule, timeout_ms,
   overlap }`; `schedule` ist ein Cron-String, `{ cron }` oder
   `{ interval_ms }`; `overlap: skip | queue`). Braucht den Host-Scheduler;
@@ -413,6 +490,7 @@ halten) — und baue neu; der ZIP-Name (`out/<id>-<version>.zip`) ändert sich m
 - [ ] Jeder `ctx.secrets`/`ctx.config`-Key hat einen `setup.fields`-Eintrag.
 - [ ] Drittsystem-Setup (falls vorhanden) in einer lokalisierten `setup.guide` dokumentiert.
 - [ ] `permissions` listen genau die Hosts/Namespaces, die du nutzt — nicht mehr.
+- [ ] Jede eigene Tabelle steht in `permissions.sql.tables` (`person: none`, wenn sie keine Personendaten hält); der Vertragstest ist grün.
 - [ ] Jede Route hat das richtige `auth`; Seiten mit Daten sind `'session'` oder
       `'teams-sso'`, nie `'public'`; jedes Prefix ohne Session liegt unterhalb
       eines `public_paths`-Eintrags.
