@@ -253,7 +253,7 @@ field only when you use the capability it gates.
   it; another plugin gets `MemoryPathError`. Every plugin reads `core` and
   the `_*` trees and changes neither (idaria ADR-0256).
 - **`permissions.sql.tables`** — the tables you own and what a user purge does
-  with a person's rows in them (idaria ADR-0426, `@idaria/plugin-api` >= 1.133.0;
+  with a person's rows in them (idaria ADR-0426, `@idaria/plugin-api` >= 1.137.0;
   an older host ignores the key). List **every** table, also those without
   person data (`person: none`); a table with data and no entry is reported
   to the operator as "holds data this purge cannot reach". Per table:
@@ -315,7 +315,7 @@ field only when you use the capability it gates.
   });
   ```
 
-  `parseSqlTablesDeclaration` ships with `@idaria/plugin-api` 1.133.0, which is
+  `parseSqlTablesDeclaration` ships with `@idaria/plugin-api` 1.137.0, which is
   not on npm until the idaria core release that contains ADR-0426 is
   published; raise the devDependency (and `compat.core`) then.
 - **`permissions.memory.person_paths`** — per-person files or folders in your

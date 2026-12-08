@@ -261,7 +261,7 @@ ein Feld nur, wenn du die Capability nutzt, die es gated.
   (idaria ADR-0256).
 - **`permissions.sql.tables`** — die Tabellen, die dir gehören, und was ein
   User-Purge mit den Zeilen einer Person darin tut (idaria ADR-0426,
-  `@idaria/plugin-api` >= 1.133.0; ein älterer Host ignoriert den Schlüssel).
+  `@idaria/plugin-api` >= 1.137.0; ein älterer Host ignoriert den Schlüssel).
   Liste **jede** Tabelle, auch die ohne Personendaten (`person: none`); eine
   Tabelle mit Daten und ohne Eintrag meldet der Kernel dem Operator als
   „enthält Daten, die dieser Purge nicht erreicht“. Pro Tabelle:
@@ -325,7 +325,7 @@ ein Feld nur, wenn du die Capability nutzt, die es gated.
   });
   ```
 
-  `parseSqlTablesDeclaration` steckt in `@idaria/plugin-api` 1.133.0, das erst
+  `parseSqlTablesDeclaration` steckt in `@idaria/plugin-api` 1.137.0, das erst
   auf npm liegt, wenn der idaria-Core-Release mit ADR-0426 veröffentlicht ist;
   hebe dann die devDependency (und `compat.core`) an.
 - **`permissions.memory.person_paths`** — Dateien oder Ordner je Person in
