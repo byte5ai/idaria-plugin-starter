@@ -504,7 +504,8 @@ ctx.uiRoutes.register({ routeId: 'greetings', path: '/teams/greetings', title: '
 
 ```yaml
 compat:
-  core: ">=1.120.0 <2.0"     # = the @idaria/plugin-api devDependency; Teams SSO alone needs 1.51.0
+  core: ">=1.135.0 <2.0"     # = the @idaria/plugin-api devDependency; Teams SSO alone needs 1.51.0,
+                             #   access scopes (below) 1.135.0
 permissions:
   public_paths:
     - "/p/tool-hello/teams"
@@ -543,10 +544,11 @@ permissions:
   **member** (guest accounts, personal Microsoft accounts and app-only tokens
   are refused), and its lifetime. Every failure is the same
   `401 {"code":"auth.teams_sso_required"}`. An idaria session cookie does
-  **not** open a `'teams-sso'` route. Every member of the bot's tenant can open
-  the tab; granting the path is the operator's consent to that reach. To
-  narrow it, authorise in your handler on `req.teamsSsoUser.oid`, or have the
-  operator set "Assignment required" on the bot's enterprise app in Entra.
+  **not** open a `'teams-sso'` route. Without an access scope every member of
+  the bot's tenant can open the tab; granting the path is the operator's
+  consent to that reach. To narrow it, give the data route an access scope
+  (see [Access scopes](#access-scopes-who-may-see-a-page-or-a-tools-data)),
+  never a list of `oid`s in your handler.
 - **The user** is on `req.teamsSsoUser`, typed `TeamsSsoUser`
   (`{ oid, tenantId, appId, upn? }`). `upn` is for display and logs;
   authorise on `oid`.
@@ -561,6 +563,77 @@ A route an external system calls without any idaria credential uses
 `auth: 'custom'` and checks every request itself. For an HMAC signature, take
 `body: 'raw'` and sign the bytes as they arrived. The channel example does
 exactly that; see [03 · Build a channel](./03-build-a-channel.md#inbound-the-webhook-route).
+
+## Access scopes: who may see a page or a tool's data
+
+Some data is for part of the organisation only: personnel data, contents of
+a discussion, figures of one department. A plugin does not keep lists of
+people for that. It **names what needs protecting**, the operator **binds
+it to people and groups**, and the kernel **checks it** (ADR 0424, plugin-api
+1.135.0, idaria core v0.302.0 or newer).
+
+**1. Declare the scope** in `permissions.access_scopes`: an `id` (lower-case
+dotted segments, at most 64 characters), a `label` and a `reason`, each a
+locale map or a bare string read as English; at most 16 entries. The
+operator decides on the `reason`, so say what a holder gets to see.
+
+```yaml
+permissions:
+  access_scopes:
+    - id: "hello.stats"
+      label: { en: "Greeting statistics", de: "Begrüßungsstatistik" }
+      reason:
+        en: "Shows how many greetings were served and who was greeted last."
+        de: "Zeigt, wie viele Begrüßungen es gab und wer zuletzt begrüßt wurde."
+```
+
+**2. Name it where the data leaves**, and only when the host enforces scopes:
+
+```ts
+if (ctx.accessScopes) {
+  ctx.routes.register('/p/tool-hello', pageRouter, { auth: 'session', scope: 'hello.stats' });
+  ctx.routes.register(`${MOUNT}/_data`, teamsTab.data, { auth: 'teams-sso', scope: 'hello.stats' });
+  ctx.tools.register(statsSpec, statsHandler, { accessScope: 'hello.stats' });
+}
+```
+
+- **One feature test:** `ctx.accessScopes` exists only on a host that checks
+  scopes at routes **and** tools. Without it the host would ignore `scope` and
+  `accessScope` and serve the data to everyone, so register nothing for that
+  data (the example keeps `hello_say` and drops `hello_stats` and the page).
+  Raise `compat.core` (and the plugin-api devDependency) to `>=1.135.0`.
+- **Routes:** `scope` only with `auth: 'session'` or `'teams-sso'`, never with
+  `'public'`, `'custom'` or `body: 'raw'`; the registration throws for a scope
+  the manifest does not declare. The kernel checks after authentication and
+  answers `403 access.scope_required` with a body that names no scope. Every
+  signed-in account is an administrator today, so on a `'session'` route the
+  scope narrows nothing yet; on a Teams tab it does: administrators and the
+  people and groups the scope is bound to get in, every other tenant member
+  is refused. Show a sentence like "No access. Ask your administrator for
+  access." for a 403 in the tab shell.
+- **Finer checks in a handler:** the kernel states the caller on
+  `req.idariaCaller` (`readRouteCaller(req)`) on every `'session'` and
+  `'teams-sso'` route; `requireRouteScope(req, id)` and `routeScopeGuard(id)`
+  from `@idaria/plugin-api` refuse when the caller does not hold the scope or
+  no caller was stated. `ctx.accessScopes.routeCallerHolds(req, id)` asks the
+  kernel again, for a response that stays open.
+- **Tools:** the kernel runs a tool registered with `accessScope` only when
+  everyone its answer reaches holds the scope. In a routine, trigger, workflow
+  or API key call that is the person who set it up. The result keeps the scope
+  as a label: later answers built on it are checked against their own readers,
+  and in the same turn only tools of the same scope run (fetch other data
+  first). A tool that serves several scopes asks
+  `ctx.accessScopes.turnAudienceHolds(id)` per call. A scoped tool sends
+  nothing to people by its own means; sending goes through the kernel's send
+  services.
+- **Who holds a scope** is the operator's choice on the plugin page
+  (**Access**): people by e-mail address or directory entry, and **groups**
+  (the Conductor groups, managed under Workflows › Groups; "group" is the
+  product term, the code says `role:<key>`). Administrators hold every scope.
+  A scope nobody is bound to admits administrators only, so after an update
+  that adds a scope, bind it right away.
+- A scope protects against callers, not against plugin code: never name people
+  in the plugin, and never hand the data out on a path without the scope.
 
 ## Scheduled jobs
 

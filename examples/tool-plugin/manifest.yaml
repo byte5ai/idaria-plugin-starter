@@ -33,9 +33,10 @@ identity:
 # package. The lower bound MUST equal the exact @idaria/plugin-api version in
 # package.json devDependencies; `npm run build` fails otherwise (ADR 0405).
 # To use a newer API, raise both together. (The kinds `tool` etc. and
-# `agent_templates` need at least 1.78.0, `auth: 'teams-sso'` 1.51.0.)
+# `agent_templates` need at least 1.78.0, `auth: 'teams-sso'` 1.51.0, access
+# scopes at routes and tools with `ctx.accessScopes` 1.135.0.)
 compat:
-  core: ">=1.120.0 <2.0"
+  core: ">=1.135.0 <2.0"
   node: ">=20"
 
 # Other plugins this plugin needs activated first (e.g. the integration whose
@@ -73,8 +74,10 @@ setup:
 
       The **Greetings** page also works as a Microsoft Teams tab. That needs an
       active `@idaria/channel-teams` and your consent: grant the public path
-      `/p/tool-hello/teams` in the install dialog or on the plugin's store page. Every member of the
-      bot's tenant can then open the tab; guest accounts cannot.
+      `/p/tool-hello/teams` in the install dialog or on the plugin's store page.
+      Who sees the page is decided under **Access** on the plugin page: bind
+      "Greeting statistics" to people or groups. Administrators always have
+      access; without a binding nobody else does.
     de: |
       ## Example Greeter einrichten
 
@@ -89,8 +92,10 @@ setup:
       Die Seite **Greetings** funktioniert auch als Microsoft-Teams-Tab. Dafür
       braucht es ein aktives `@idaria/channel-teams` und deine Zustimmung: den
       öffentlichen Pfad `/p/tool-hello/teams` im Install-Dialog oder auf der
-      Store-Seite des Plugins freigeben. Danach kann jedes Mitglied des Bot-Tenants den Tab öffnen,
-      Gastkonten nicht.
+      Store-Seite des Plugins freigeben. Wer die Seite sieht, legst du auf der
+      Plugin-Seite unter **Zugriff** fest: „Begrüßungsstatistik“ an Personen
+      oder Gruppen binden. Administratoren haben immer Zugriff, ohne Bindung
+      sonst niemand.
   fields:
     - key: "greeting"
       type: "string"
@@ -161,6 +166,18 @@ permissions:
   # /p/tool-hello stays behind the idaria session and needs no entry here.
   public_paths:
     - "/p/tool-hello/teams"
+  # Access scopes (ADR 0424): what needs protecting, named by the plugin.
+  # The operator binds each scope to people and groups on the plugin page;
+  # administrators hold every scope. src/plugin.ts registers the routes with
+  # `{ scope }` and the tool with `{ accessScope }`. Never name people here.
+  access_scopes:
+    - id: "hello.stats"
+      label:
+        en: "Greeting statistics"
+        de: "Begrüßungsstatistik"
+      reason:
+        en: "Shows how many greetings were served and who was greeted last: the Greetings page in the browser and as a Teams tab, and the hello_stats tool."
+        de: "Zeigt, wie viele Begrüßungen es gab und wer zuletzt begrüßt wurde: die Seite Greetings im Browser und als Teams-Tab sowie das Tool hello_stats."
   graph:
     reads: []
     writes: []

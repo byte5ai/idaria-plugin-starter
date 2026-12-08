@@ -14,6 +14,9 @@ export const PLUGIN_ID = '@acme/tool-hello' as const;
 const PAGE_MOUNT = '/p/' + PLUGIN_ID.replace(/^@[^/]+\//, '');
 /** Teams-tab surface. MUST equal the manifest `permissions.public_paths` entry. */
 const TEAMS_MOUNT = `${PAGE_MOUNT}/teams`;
+/** Access scope (ADR 0424) of the greeting statistics. MUST be declared in the
+ *  manifest's `permissions.access_scopes`; the operator binds it. */
+const STATS_SCOPE = 'hello.stats';
 
 export interface PluginHandle {
   close(): Promise<void>;
@@ -67,6 +70,25 @@ export async function activate(ctx: PluginContext): Promise<PluginHandle> {
     ),
   );
 
+  // ── Data only some people may see: behind an access scope (ADR 0424). ────
+  // The ONE feature test is `ctx.accessScopes`: a host that enforces scopes at
+  // routes and tools publishes it. Without it the host would ignore `scope`
+  // and `accessScope` and serve the data to everyone, so register nothing for
+  // that data. hello_say above stays available either way.
+  if (!ctx.accessScopes) {
+    ctx.log('access scopes not enforced by this host: hello_stats and the Greetings page are not registered');
+    ctx.log('activated', { tools: ['hello_say'] });
+    return {
+      async close() {
+        ctx.log('deactivating');
+        for (const dispose of disposers.reverse()) dispose();
+      },
+    };
+  }
+
+  // The kernel runs the tool only when everyone its answer reaches holds the
+  // scope (in a routine, trigger or workflow: the person who set it up), and
+  // the result keeps the scope wherever it goes later.
   disposers.push(
     ctx.tools.register(
       {
@@ -76,6 +98,7 @@ export async function activate(ctx: PluginContext): Promise<PluginHandle> {
         input_schema: { type: 'object', properties: {} },
       },
       async () => JSON.stringify({ served: stats.served, last_name: stats.lastName }),
+      { accessScope: STATS_SCOPE },
     ),
   );
 
@@ -84,9 +107,13 @@ export async function activate(ctx: PluginContext): Promise<PluginHandle> {
   // `public_paths` entry if your plugin has no pages.
   const greetingsRouter = createGreetingsRouter(() => ({ ...stats }));
 
-  // 1. Browser: behind the idaria operator session. Spelled out on purpose —
-  //    never flip a data route to 'public'/'custom' to "fix" a 401 in Teams.
-  disposers.push(ctx.routes.register(PAGE_MOUNT, greetingsRouter, { auth: 'session' }));
+  // 1. Browser: behind the idaria operator session and the scope. Spelled out
+  //    on purpose — never flip a data route to 'public'/'custom' to "fix" a
+  //    401 in Teams. Every signed-in account is an administrator today, so the
+  //    scope narrows nothing here yet; it does on the Teams route.
+  disposers.push(
+    ctx.routes.register(PAGE_MOUNT, greetingsRouter, { auth: 'session', scope: STATS_SCOPE }),
+  );
 
   // 2. Teams: a data-free shell ('public') plus the data ('teams-sso'), both
   //    beneath the declared, operator-granted public path TEAMS_MOUNT.
@@ -96,8 +123,13 @@ export async function activate(ctx: PluginContext): Promise<PluginHandle> {
     pageRouters: [greetingsRouter],
   });
   disposers.push(ctx.routes.register(TEAMS_MOUNT, teamsTab.shell, { auth: 'public' }));
+  // The data route admits administrators and the people and groups the
+  // operator bound the scope to; everyone else gets 403 access.scope_required.
   disposers.push(
-    ctx.routes.register(TEAMS_MOUNT + TEAMS_DATA_SEGMENT, teamsTab.data, { auth: 'teams-sso' }),
+    ctx.routes.register(TEAMS_MOUNT + TEAMS_DATA_SEGMENT, teamsTab.data, {
+      auth: 'teams-sso',
+      scope: STATS_SCOPE,
+    }),
   );
 
   // 3. Make the page discoverable (channel-teams Hub cards, tab config). The

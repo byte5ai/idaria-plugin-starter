@@ -525,7 +525,8 @@ ctx.uiRoutes.register({ routeId: 'greetings', path: '/teams/greetings', title: '
 
 ```yaml
 compat:
-  core: ">=1.120.0 <2.0"     # = @idaria/plugin-api-devDependency; Teams-SSO allein braucht 1.51.0
+  core: ">=1.135.0 <2.0"     # = @idaria/plugin-api-devDependency; Teams-SSO allein braucht 1.51.0,
+                             #   Zugriffsbereiche (unten) 1.135.0
 permissions:
   public_paths:
     - "/p/tool-hello/teams"
@@ -565,11 +566,12 @@ permissions:
   Microsoft-Konten und reine App-Tokens werden abgewiesen), und seine
   Laufzeit. Jeder Fehler ist derselbe
   `401 {"code":"auth.teams_sso_required"}`. Ein idaria-Session-Cookie öffnet
-  eine `'teams-sso'`-Route **nicht**. Jedes Mitglied des Bot-Tenants kann den
-  Tab öffnen; die Freigabe des Pfads ist die Zustimmung des Operators zu dieser
-  Reichweite. Zum Einschränken autorisierst du im Handler auf
-  `req.teamsSsoUser.oid`, oder der Operator setzt in Entra an der Enterprise-App
-  des Bots „Zuweisung erforderlich".
+  eine `'teams-sso'`-Route **nicht**. Ohne Zugriffsbereich kann jedes Mitglied
+  des Bot-Tenants den Tab öffnen; die Freigabe des Pfads ist die Zustimmung
+  des Operators zu dieser Reichweite. Zum Einschränken gibst du der
+  Datenroute einen Zugriffsbereich (siehe
+  [Zugriffsbereiche](#zugriffsbereiche-wer-die-daten-einer-seite-oder-eines-tools-sieht)),
+  nie eine `oid`-Liste im Handler.
 - **Der Nutzer** steht auf `req.teamsSsoUser`, Typ `TeamsSsoUser`
   (`{ oid, tenantId, appId, upn? }`). `upn` ist für Anzeige und Logs;
   autorisiere auf `oid`.
@@ -585,6 +587,82 @@ Eine Route, die ein externes System ohne idaria-Credential aufruft, nimmt
 `auth: 'custom'` und prüft jeden Request selbst. Für eine HMAC-Signatur nimm
 `body: 'raw'` und signiere die Bytes, wie sie ankamen. Genau das macht das
 Channel-Beispiel; siehe [03 · Channel bauen](./03-channel-bauen.md#eingang-die-webhook-route).
+
+## Zugriffsbereiche: wer die Daten einer Seite oder eines Tools sieht
+
+Manche Daten sind nur für einen Teil der Organisation: Personaldaten, Inhalte
+einer Moderation, Zahlen einer Abteilung. Ein Plugin führt dafür keine
+Personenlisten. Es **benennt, was geschützt werden muss**, der Betreiber
+**bindet es an Personen und Gruppen**, und der Kernel **prüft** (ADR 0424,
+plugin-api 1.135.0, idaria core v0.302.0 oder neuer).
+
+**1. Scope deklarieren** in `permissions.access_scopes`: eine `id`
+(kleingeschriebene, durch Punkte getrennte Segmente, höchstens 64 Zeichen),
+ein `label` und eine `reason`, jeweils Locale-Map oder schlichter String (gilt
+als Englisch); höchstens 16 Einträge. Der Betreiber entscheidet anhand der
+`reason`, also schreib hinein, was jemand mit dem Scope zu sehen bekommt.
+
+```yaml
+permissions:
+  access_scopes:
+    - id: "hello.stats"
+      label: { en: "Greeting statistics", de: "Begrüßungsstatistik" }
+      reason:
+        en: "Shows how many greetings were served and who was greeted last."
+        de: "Zeigt, wie viele Begrüßungen es gab und wer zuletzt begrüßt wurde."
+```
+
+**2. Dort nennen, wo die Daten rausgehen**, und nur, wenn der Host Scopes prüft:
+
+```ts
+if (ctx.accessScopes) {
+  ctx.routes.register('/p/tool-hello', pageRouter, { auth: 'session', scope: 'hello.stats' });
+  ctx.routes.register(`${MOUNT}/_data`, teamsTab.data, { auth: 'teams-sso', scope: 'hello.stats' });
+  ctx.tools.register(statsSpec, statsHandler, { accessScope: 'hello.stats' });
+}
+```
+
+- **Ein Feature-Test:** `ctx.accessScopes` gibt es nur auf einem Host, der
+  Scopes an Routen **und** Tools prüft. Ohne ihn würde der Host `scope` und
+  `accessScope` ignorieren und die Daten allen ausliefern, also registrierst
+  du für diese Daten nichts (das Beispiel behält `hello_say` und lässt
+  `hello_stats` und die Seite weg). `compat.core` (und die
+  plugin-api-devDependency) auf `>=1.135.0` anheben.
+- **Routen:** `scope` nur mit `auth: 'session'` oder `'teams-sso'`, nie mit
+  `'public'`, `'custom'` oder `body: 'raw'`; für einen Scope, den das Manifest
+  nicht deklariert, wirft die Registrierung. Der Kernel prüft nach der
+  Authentifizierung und antwortet `403 access.scope_required`, ohne den Scope
+  zu nennen. Heute ist jedes angemeldete Konto Administrator, auf einer
+  `'session'`-Route schränkt der Scope also noch nichts ein; auf einem
+  Teams-Tab schon: Administratoren und die Personen und Gruppen, an die der
+  Scope gebunden ist, kommen rein, jedes andere Tenant-Mitglied nicht. Zeig in
+  der Tab-Hülle bei 403 einen Satz wie „Kein Zugriff – bitte die Freigabe beim
+  Administrator anfragen.“
+- **Feinere Prüfung im Handler:** Der Kernel nennt den Aufrufer auf jeder
+  `'session'`- und `'teams-sso'`-Route in `req.idariaCaller`
+  (`readRouteCaller(req)`); `requireRouteScope(req, id)` und
+  `routeScopeGuard(id)` aus `@idaria/plugin-api` lehnen ab, wenn der Aufrufer
+  den Scope nicht hält oder kein Aufrufer genannt ist.
+  `ctx.accessScopes.routeCallerHolds(req, id)` fragt den Kernel erneut, für
+  eine Antwort, die offen bleibt.
+- **Tools:** Ein mit `accessScope` registriertes Tool führt der Kernel nur
+  aus, wenn alle, die die Antwort erreicht, den Scope halten. In einer
+  Routine, einem Trigger, einem Workflow oder einem API-Key-Aufruf ist das die
+  Person, die ihn eingerichtet hat. Das Ergebnis behält den Scope als Label:
+  spätere Antworten darauf werden gegen ihre eigenen Leser geprüft, und im
+  selben Turn laufen nur noch Tools desselben Scopes (andere Daten vorher
+  holen). Ein Tool für mehrere Scopes fragt je Aufruf
+  `ctx.accessScopes.turnAudienceHolds(id)`. Ein Scope-Tool versendet nichts
+  auf eigenem Weg; Versand läuft über die Sende-Dienste des Kernels.
+- **Wer einen Scope hält**, entscheidet der Betreiber auf der Plugin-Seite
+  (**Zugriff**): Personen per E-Mail-Adresse oder Verzeichniseintrag und
+  **Gruppen** (die Conductor-Gruppen, gepflegt unter Workflows › Gruppen;
+  „Gruppe“ ist der Produktbegriff, im Code heißt es `role:<key>`).
+  Administratoren halten jeden Scope. Ein Scope ohne Bindung lässt nur
+  Administratoren durch; nach einem Update, das einen Scope hinzufügt, also
+  gleich binden.
+- Ein Scope schützt vor Aufrufern, nicht vor Plugin-Code: nenne im Plugin nie
+  Personen und gib die Daten nie auf einem Weg ohne den Scope heraus.
 
 ## Geplante Jobs
 
