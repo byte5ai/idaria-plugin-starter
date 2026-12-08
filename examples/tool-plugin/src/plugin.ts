@@ -38,6 +38,12 @@ export async function activate(ctx: PluginContext): Promise<PluginHandle> {
 
   const stats: GreetingsStats = { served: 0, lastName: null };
   const disposers: Array<() => void> = [];
+  const handle: PluginHandle = {
+    async close() {
+      ctx.log('deactivating');
+      for (const dispose of disposers.reverse()) dispose();
+    },
+  };
 
   // Register every tool with ctx.tools.register(spec, handler). Names are
   // unique across the whole instance, so keep the plugin prefix (`hello_`).
@@ -78,12 +84,7 @@ export async function activate(ctx: PluginContext): Promise<PluginHandle> {
   if (!ctx.accessScopes) {
     ctx.log('access scopes not enforced by this host: hello_stats and the Greetings page are not registered');
     ctx.log('activated', { tools: ['hello_say'] });
-    return {
-      async close() {
-        ctx.log('deactivating');
-        for (const dispose of disposers.reverse()) dispose();
-      },
-    };
+    return handle;
   }
 
   // The kernel runs the tool only when everyone its answer reaches holds the
@@ -146,12 +147,7 @@ export async function activate(ctx: PluginContext): Promise<PluginHandle> {
 
   ctx.log('activated', { tools: ['hello_say', 'hello_stats'], pages: [`${PAGE_MOUNT}/greetings`] });
 
-  return {
-    async close() {
-      ctx.log('deactivating');
-      for (const dispose of disposers.reverse()) dispose();
-    },
-  };
+  return handle;
 }
 
 export default { PLUGIN_ID, activate };

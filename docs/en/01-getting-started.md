@@ -79,8 +79,8 @@ tools and the agent speaks. See [02](./02-build-a-capability-plugin.md#what-a-pl
 `@idaria/plugin-api` is the contract between your plugin and the host. It
 is versioned with SemVer and only grows within 1.x. It is published on npm,
 and each example pins it as an **exact** `devDependency` (this repo:
-**`@idaria/plugin-api` 1.120.0**, plus **`@idaria/channel-sdk` 0.3.28** in the
-channel). The package ships its `CHANGELOG.md`; the source is
+**`@idaria/plugin-api` 1.135.0** in the tool example, which uses access
+scopes, and **1.120.0** plus **`@idaria/channel-sdk` 0.3.28** in the channel). The package ships its `CHANGELOG.md`; the source is
 [`middleware/packages/plugin-api/CHANGELOG.md`](https://github.com/byte5ai/idaria/blob/main/middleware/packages/plugin-api/CHANGELOG.md)
 in the idaria repo.
 
@@ -97,8 +97,9 @@ devDependency** (ADR 0405 in the idaria repo). Your plugin then compiles
 against the oldest host it claims to support and cannot use an export that host
 lacks. `npm run build` checks it and fails on a mismatch, a version range
 (`^1.120.0`) as devDependency, or a `compat.core` that does not start with
-`>=x.y.z`. The examples use `"1.120.0"` and `">=1.120.0 <2.0"`; 1.120.0 is
-the first plugin-api version on npm.
+`>=x.y.z`. The channel example uses `"1.120.0"` and `">=1.120.0 <2.0"`
+(1.120.0 is the first plugin-api version on npm), the tool example `"1.135.0"`
+and `">=1.135.0 <2.0"` (the first host that enforces access scopes).
 
 To use a newer API, raise both in one change, for example to 1.125.0:
 

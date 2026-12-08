@@ -623,11 +623,12 @@ if (ctx.accessScopes) {
 ```
 
 - **Ein Feature-Test:** `ctx.accessScopes` gibt es nur auf einem Host, der
-  Scopes an Routen **und** Tools prüft. Ohne ihn würde der Host `scope` und
-  `accessScope` ignorieren und die Daten allen ausliefern, also registrierst
-  du für diese Daten nichts (das Beispiel behält `hello_say` und lässt
-  `hello_stats` und die Seite weg). `compat.core` (und die
-  plugin-api-devDependency) auf `>=1.135.0` anheben.
+  Scopes an Routen **und** Tools prüft. Ohne ihn registrierst du für diese
+  Daten nichts (das Beispiel behält `hello_say` und lässt `hello_stats` und die
+  Seite weg): Ein Host vor plugin-api 1.126.0 ignoriert `scope` und
+  `accessScope` und würde die Daten allen ausliefern; ein Host von 1.126.0 bis
+  1.134.x lehnt die Registrierung ab, die Aktivierung scheitert.
+  `compat.core` (und die plugin-api-devDependency) auf `>=1.135.0` anheben.
 - **Routen:** `scope` nur mit `auth: 'session'` oder `'teams-sso'`, nie mit
   `'public'`, `'custom'` oder `body: 'raw'`; für einen Scope, den das Manifest
   nicht deklariert, wirft die Registrierung. Der Kernel prüft nach der
@@ -635,7 +636,9 @@ if (ctx.accessScopes) {
   zu nennen. Heute ist jedes angemeldete Konto Administrator, auf einer
   `'session'`-Route schränkt der Scope also noch nichts ein; auf einem
   Teams-Tab schon: Administratoren und die Personen und Gruppen, an die der
-  Scope gebunden ist, kommen rein, jedes andere Tenant-Mitglied nicht. Zeig in
+  Scope gebunden ist, kommen rein, jedes andere Tenant-Mitglied nicht. Als
+  Administrator gilt im Teams-Tab nur, wer ein Entra-Konto im selben Tenant
+  hat (ein Konto mit lokalem Passwort ist nur im Browser Administrator). Zeig in
   der Tab-Hülle bei 403 einen Satz wie „Kein Zugriff – bitte die Freigabe beim
   Administrator anfragen.“
 - **Feinere Prüfung im Handler:** Der Kernel nennt den Aufrufer auf jeder
@@ -646,12 +649,16 @@ if (ctx.accessScopes) {
   `ctx.accessScopes.routeCallerHolds(req, id)` fragt den Kernel erneut, für
   eine Antwort, die offen bleibt.
 - **Tools:** Ein mit `accessScope` registriertes Tool führt der Kernel nur
-  aus, wenn alle, die die Antwort erreicht, den Scope halten. In einer
-  Routine, einem Trigger, einem Workflow oder einem API-Key-Aufruf ist das die
-  Person, die ihn eingerichtet hat. Das Ergebnis behält den Scope als Label:
-  spätere Antworten darauf werden gegen ihre eigenen Leser geprüft, und im
-  selben Turn laufen nur noch Tools desselben Scopes (andere Daten vorher
-  holen). Ein Tool für mehrere Scopes fragt je Aufruf
+  aus, wenn alle, die die Antwort erreicht, den Scope halten. In einem Lauf,
+  den keine Nachricht einer Person gestartet hat, muss der Urheber ihn halten:
+  wer die Routine oder den Trigger angelegt hat, wer die laufende
+  Workflow-Version veröffentlicht hat, der Besitzer eines API-Keys. Hat eine
+  Kanalnachricht einer Person den Lauf ausgelöst, zählen stattdessen die Leser
+  dieses Gesprächs. Das Ergebnis behält den Scope als Label: spätere Antworten
+  darauf werden gegen ihre eigenen Leser geprüft, und im selben Turn geht ein
+  Aufruf aus dem Kernel heraus nur noch in ein Tool mit demselben Scope oder
+  in ein System, dessen Leserschaft der Betreiber deklariert hat und das den
+  Scope hält (andere Daten vorher holen). Ein Tool für mehrere Scopes fragt je Aufruf
   `ctx.accessScopes.turnAudienceHolds(id)`. Ein Scope-Tool versendet nichts
   auf eigenem Weg; Versand läuft über die Sende-Dienste des Kernels.
 - **Wer einen Scope hält**, entscheidet der Betreiber auf der Plugin-Seite

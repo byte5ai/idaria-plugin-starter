@@ -598,10 +598,12 @@ if (ctx.accessScopes) {
 ```
 
 - **One feature test:** `ctx.accessScopes` exists only on a host that checks
-  scopes at routes **and** tools. Without it the host would ignore `scope` and
-  `accessScope` and serve the data to everyone, so register nothing for that
-  data (the example keeps `hello_say` and drops `hello_stats` and the page).
-  Raise `compat.core` (and the plugin-api devDependency) to `>=1.135.0`.
+  scopes at routes **and** tools. Without it, register nothing for that data
+  (the example keeps `hello_say` and drops `hello_stats` and the page): a host
+  before plugin-api 1.126.0 ignores `scope` and `accessScope` and would serve
+  the data to everyone; a host from 1.126.0 to 1.134.x refuses the
+  registration, so the activation fails. Raise `compat.core` (and the
+  plugin-api devDependency) to `>=1.135.0`.
 - **Routes:** `scope` only with `auth: 'session'` or `'teams-sso'`, never with
   `'public'`, `'custom'` or `body: 'raw'`; the registration throws for a scope
   the manifest does not declare. The kernel checks after authentication and
@@ -609,7 +611,9 @@ if (ctx.accessScopes) {
   signed-in account is an administrator today, so on a `'session'` route the
   scope narrows nothing yet; on a Teams tab it does: administrators and the
   people and groups the scope is bound to get in, every other tenant member
-  is refused. Show a sentence like "No access. Ask your administrator for
+  is refused. An administrator counts as one in a Teams tab only with an Entra
+  account of the same tenant (an account with a local password is an
+  administrator in the browser alone). Show a sentence like "No access. Ask your administrator for
   access." for a 403 in the tab shell.
 - **Finer checks in a handler:** the kernel states the caller on
   `req.idariaCaller` (`readRouteCaller(req)`) on every `'session'` and
@@ -618,11 +622,15 @@ if (ctx.accessScopes) {
   no caller was stated. `ctx.accessScopes.routeCallerHolds(req, id)` asks the
   kernel again, for a response that stays open.
 - **Tools:** the kernel runs a tool registered with `accessScope` only when
-  everyone its answer reaches holds the scope. In a routine, trigger, workflow
-  or API key call that is the person who set it up. The result keeps the scope
-  as a label: later answers built on it are checked against their own readers,
-  and in the same turn only tools of the same scope run (fetch other data
-  first). A tool that serves several scopes asks
+  everyone its answer reaches holds the scope. In a run no person's message
+  started, the run's originator must hold it: the creator of a routine or
+  trigger, whoever published the workflow version that runs, the owner of an
+  API key. A run that a person's channel message set off is checked against
+  the readers of that conversation instead. The result keeps the scope as a
+  label: later answers built on it are checked against their own readers, and
+  in the same turn a call out of the kernel passes only into a tool registered
+  with the same scope or into a system whose readership the operator declared
+  and which holds the scope (fetch other data first). A tool that serves several scopes asks
   `ctx.accessScopes.turnAudienceHolds(id)` per call. A scoped tool sends
   nothing to people by its own means; sending goes through the kernel's send
   services.
