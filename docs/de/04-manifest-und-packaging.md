@@ -99,6 +99,8 @@ permissions:                   # Least-Privilege; weggelassen = verweigert
   public_paths: []                       # Prefixe, die OHNE idaria-Session ausgeliefert
                                          # werden (auth 'public' | 'custom' | 'teams-sso');
                                          # der Operator gibt jeden einzeln frei
+  access_scopes: []                      # { id, label, reason }: was geschützt werden muss;
+                                         # der Betreiber bindet es an Personen und Gruppen
   sql:                                   # plugin-eigene Postgres-Tabellen → ctx.sql,
     ledger: "plg_you_your_plugin_migrations" # nach Freigabe durch den Operator
     migrations: "migrations"
@@ -246,6 +248,12 @@ ein Feld nur, wenn du die Capability nutzt, die es gated.
   registriert, nie unter einer Core-Route. Der Operator gibt jeden Eintrag im
   Install-Dialog oder auf der Store-Seite frei; ohne Freigabe wird er nicht
   ausgeliefert. Siehe [Seiten und Teams-Tabs](./02-capability-plugin-bauen.md#seiten-und-teams-tabs).
+- **`permissions.access_scopes`** — Daten, die nur manche sehen dürfen (ADR
+  0424, plugin-api 1.135.0): eine Liste aus `{ id, label, reason }`, höchstens
+  16. Das Plugin registriert Routen mit `{ scope }` und Tools mit
+  `{ accessScope }`; der Betreiber bindet jeden Scope auf der Plugin-Seite an
+  Personen und Gruppen; Administratoren halten jeden Scope. Siehe
+  [Zugriffsbereiche](./02-capability-plugin-bauen.md#zugriffsbereiche-wer-die-daten-einer-seite-oder-eines-tools-sieht).
 - **`permissions.sql`** — `{ ledger, migrations?, handoff? }`: plugin-eigene
   Tabellen. Der Ledger-Name muss mit `plg_` und deiner bereinigten Plugin-Id
   beginnen. Nach der Freigabe durch den Operator führt der Host das
@@ -494,6 +502,9 @@ halten) — und baue neu; der ZIP-Name (`out/<id>-<version>.zip`) ändert sich m
 - [ ] Jede Route hat das richtige `auth`; Seiten mit Daten sind `'session'` oder
       `'teams-sso'`, nie `'public'`; jedes Prefix ohne Session liegt unterhalb
       eines `public_paths`-Eintrags.
+- [ ] Daten, die nur manche sehen dürfen, haben einen Zugriffsbereich in
+      `permissions.access_scopes`, werden nur mit vorhandenem `ctx.accessScopes`
+      mit `scope`/`accessScope` registriert, und `compat.core` ist `>=1.135.0`.
 - [ ] Jeder Name für `ctx.services.get`/`getOptional` steht unter
       `requires`/`optional_requires`.
 - [ ] `npm run typecheck` sauber, `npm run build` erzeugt die ZIP.

@@ -141,8 +141,9 @@ idaria-plugin-starter/
 
 `@idaria/plugin-api` and `@idaria/channel-sdk` are published on the public
 npm registry. Each example lists the ones it imports as **exact**
-`devDependencies` (`@idaria/plugin-api` `1.120.0`, plus `@idaria/channel-sdk`
-`0.3.28` in the channel), so `npm ci` is the whole setup: no idaria checkout,
+`devDependencies` (`@idaria/plugin-api` `1.135.0` in the tool example, which
+uses access scopes, and `1.120.0` plus `@idaria/channel-sdk` `0.3.28` in the
+channel), so `npm ci` is the whole setup: no idaria checkout,
 no token. They are only for compiling and testing. The build keeps them
 `external`, the ZIP carries no `node_modules`, and at runtime the host supplies
 its own copy. A channel also needs `@types/express`, as the example channel

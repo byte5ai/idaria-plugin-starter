@@ -12,7 +12,7 @@
     "clean": "rm -rf dist out"
   },
   "devDependencies": {
-    "@idaria/plugin-api": "1.120.0",
+    "@idaria/plugin-api": "1.135.0",
     "@types/express": "^5.0.0",
     "express": "^5.0.0"
   },

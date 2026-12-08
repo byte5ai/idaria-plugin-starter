@@ -98,6 +98,8 @@ permissions:                   # least-privilege; omitted = denied
   public_paths: []                       # prefixes served WITHOUT an idaria session
                                          # (auth 'public' | 'custom' | 'teams-sso');
                                          # operator must grant each one
+  access_scopes: []                      # { id, label, reason }: what needs protecting;
+                                         # the operator binds each to people and groups
   sql:                                   # plugin-owned Postgres tables → ctx.sql,
     ledger: "plg_you_your_plugin_migrations" # after an operator grant
     migrations: "migrations"
@@ -239,6 +241,12 @@ field only when you use the capability it gates.
   registers a router at, never under a core route. The operator grants each
   entry in the install dialog or on the store page; ungranted, it is not
   served. See [Pages and Teams tabs](./02-build-a-capability-plugin.md#pages-and-teams-tabs).
+- **`permissions.access_scopes`** — data only some people may see (ADR 0424,
+  plugin-api 1.135.0): a list of `{ id, label, reason }`, at most 16. The
+  plugin registers routes with `{ scope }` and tools with `{ accessScope }`;
+  the operator binds each scope to people and groups on the plugin page;
+  administrators hold every scope. See
+  [Access scopes](./02-build-a-capability-plugin.md#access-scopes-who-may-see-a-page-or-a-tools-data).
 - **`permissions.sql`** — `{ ledger, migrations?, handoff? }`: plugin-owned
   tables. The ledger name must start with `plg_` plus your sanitized plugin
   id. After the
@@ -473,6 +481,9 @@ ZIP name (`out/<id>-<version>.zip`) changes with it.
 - [ ] Every route has the right `auth`; pages with data are `'session'` or
       `'teams-sso'`, never `'public'`; every non-session prefix lies beneath a
       `public_paths` entry.
+- [ ] Data only some people may see has an access scope in
+      `permissions.access_scopes`, is registered with `scope`/`accessScope`
+      only when `ctx.accessScopes` exists, and `compat.core` is `>=1.135.0`.
 - [ ] Every name you pass to `ctx.services.get`/`getOptional` is under
       `requires`/`optional_requires`.
 - [ ] `npm run typecheck` clean, `npm run build` produces the ZIP.

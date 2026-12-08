@@ -66,6 +66,9 @@ function shellScript(dataUrl: string): string {
       cache: 'no-store',
     });
   }).then(function (res) {
+    // 403 access.scope_required: the caller does not hold the page's access
+    // scope. Say what to do; never name the scope or a group.
+    if (res.status === 403) throw new Error('No access. Ask your administrator for access to this page.');
     if (!res.ok) throw new Error('Not authorised (' + res.status + ').');
     return res.text();
   }).then(function (page) {

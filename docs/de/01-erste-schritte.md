@@ -82,8 +82,8 @@ liefert Tools, und der Agent spricht. Siehe
 `@idaria/plugin-api` ist der Vertrag zwischen deinem Plugin und dem Host. Er
 ist nach SemVer versioniert und wächst innerhalb von 1.x nur. Es liegt auf npm,
 und jedes Beispiel pinnt es als **exakte** `devDependency` (dieses Repo:
-**`@idaria/plugin-api` 1.120.0**, beim Channel zusätzlich
-**`@idaria/channel-sdk` 0.3.28**). Das Paket bringt sein `CHANGELOG.md` mit;
+**`@idaria/plugin-api` 1.135.0** im Tool-Beispiel, das Zugriffsbereiche
+nutzt, und **1.120.0** plus **`@idaria/channel-sdk` 0.3.28** im Channel). Das Paket bringt sein `CHANGELOG.md` mit;
 die Quelle ist
 [`middleware/packages/plugin-api/CHANGELOG.md`](https://github.com/byte5ai/idaria/blob/main/middleware/packages/plugin-api/CHANGELOG.md)
 im idaria-Repo.
@@ -102,8 +102,9 @@ kompiliert damit gegen den ältesten Host, den es zu unterstützen verspricht, u
 kann keinen Export nutzen, der diesem Host fehlt. `npm run build` prüft das und
 bricht ab bei einer Abweichung, bei einem Versionsbereich (`^1.120.0`) als
 devDependency oder bei einem `compat.core`, das nicht mit `>=x.y.z` beginnt.
-Die Beispiele nutzen `"1.120.0"` und `">=1.120.0 <2.0"`; 1.120.0 ist die erste
-plugin-api-Version auf npm.
+Der Channel nutzt `"1.120.0"` und `">=1.120.0 <2.0"` (1.120.0 ist die erste
+plugin-api-Version auf npm), das Tool-Beispiel `"1.135.0"` und
+`">=1.135.0 <2.0"` (der erste Host, der Zugriffsbereiche durchsetzt).
 
 Für eine neuere API hebst du beides in einer Änderung an, zum Beispiel auf
 1.125.0:
