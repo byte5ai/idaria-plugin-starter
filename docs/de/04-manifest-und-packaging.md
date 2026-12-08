@@ -358,6 +358,17 @@ Regeln:
   muss auf Ersteres zeigen.
 - **Kein `node_modules/`** — esbuild bundlet deine Nicht-Host-Deps in
   `dist/plugin.js`; die idaria-SDK-Pakete bleiben external, sie liefert der Host.
+- **`package.json` kommt ohne `devDependencies` und `scripts` in die ZIP**
+  (idaria ADR 0405 §7). Der Host installiert und startet sie nie; die exakten
+  SDK-Versionen sind Eingaben des Builds, welche Hosts du unterstützt, sagt
+  `compat.core`.
+- **Jeder Build beginnt sauber.** Das Skript löscht `dist/`, bevor es bundlet;
+  die ZIP enthält also nur, was dieser Lauf erzeugt hat. Kompilierst du
+  stattdessen mit reinem `tsc`, gilt dieselbe Regel: vor `tsc` `dist/` und jede
+  `*.tsbuildinfo` löschen, `composite` und `incremental` nicht in die
+  `tsconfig.json`. Mit einer veralteten Build-Info überspringt `tsc` Dateien,
+  die es für schon erzeugt hält; der ZIP fehlt dann ein Modul (das Plugin lädt
+  nicht) oder sie enthält Dateien gelöschter Quellen.
 
 - `skills/` ist nur für Daten eines `skill`-Plugins; ein Capability-Plugin
   hat keine Prompt-Partials.

@@ -29,3 +29,20 @@ jobs:
       - run: npm test
       - run: npm run typecheck
       - run: npm run build
+      # idaria-plugin-starter#15: a leftover file in dist/ must not reach the
+      # ZIP, and the ZIP's package.json carries no devDependencies or scripts
+      # (ADR 0405 §7).
+      - name: ZIP comes from a clean build
+        working-directory: examples/tool-plugin
+        run: |
+          echo 'export {};' > dist/stale.js
+          npm run build
+          zip=$(ls out/*.zip)
+          if unzip -l "$zip" | grep -q 'dist/stale.js'; then
+            echo "::error::stale dist/stale.js was packed into $zip"; exit 1
+          fi
+          unzip -p "$zip" '*/package.json' | node -e '
+            const pkg = JSON.parse(require("fs").readFileSync(0, "utf8"));
+            for (const key of ["devDependencies", "scripts"]) {
+              if (key in pkg) { console.error("::error::ZIP package.json has " + key); process.exit(1); }
+            }'

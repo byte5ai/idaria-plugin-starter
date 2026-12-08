@@ -344,6 +344,16 @@ Rules:
   `lifecycle.entry` must point at the former.
 - **No `node_modules/`** — esbuild bundles your non-host deps into
   `dist/plugin.js`; the idaria SDK packages stay external, the host supplies them.
+- **`package.json` goes in without `devDependencies` and `scripts`** (idaria
+  ADR 0405 §7). The host never installs or runs them; the exact SDK pins are
+  build inputs, while `compat.core` states which hosts you support.
+- **Every build starts clean.** The script deletes `dist/` before it bundles, so
+  the ZIP holds only what this run produced. If you compile with plain `tsc`
+  instead, keep the rule: delete `dist/` and every `*.tsbuildinfo` before `tsc`,
+  and leave `composite` and `incremental` out of `tsconfig.json`. With a stale
+  build-info file `tsc` skips files it believes are already emitted, and the
+  ZIP then misses a module (the plugin fails to load) or carries files of
+  deleted sources.
 
 - `skills/` is only for kind `skill` data; a capability plugin has no prompt-partials.
 
