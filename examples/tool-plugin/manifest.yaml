@@ -44,10 +44,6 @@ depends_on: []
 
 lifecycle:
   entry: "dist/plugin.js"            # the module that exports activate(ctx)
-  uninstall_policy:
-    entities: "delete"
-    memory: "delete"
-    secrets: "delete"
 
 # Operator-filled install form. `type: secret` fields go to the vault and are
 # read via ctx.secrets; everything else is read via ctx.config.

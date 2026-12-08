@@ -50,10 +50,6 @@ is_reference_only: true        # OB-29-0: hide from the store; Builder pattern
 
 lifecycle:
   entry: "dist/plugin.js"      # required; the module exporting activate(...)
-  uninstall_policy:            # schema field; the current core does not act on it
-    entities: "delete"         # "keep" | "quarantine" | "delete"
-    memory:   "delete"
-    secrets:  "delete"
 
 setup:
   guide:                       # optional localized install guide (markdown)
@@ -307,9 +303,17 @@ field only when you use the capability it gates.
   written as `{ en: "…", de: "…" }`. A bare string still loads, but it is read
   as English and shown unchanged in every UI language. `identity.name` stays a
   plain string.
-- **Fields the current core does not act on** — `lifecycle.uninstall_policy`,
-  `lifecycle.hooks`, `setup.self_test` and `skills[].shareable` are accepted
-  but nothing reads them today. To check credentials after install, export
+- **Fields the current core does not act on** — `lifecycle.hooks`,
+  `setup.self_test` and `skills[].shareable` are accepted but nothing reads
+  them today.
+- **`lifecycle.uninstall_policy` is deprecated** (idaria ADR 0425). The host
+  still accepts it and logs a notice, but never evaluates it; leave it out.
+  What happens to your plugin's data: an uninstall deletes its secrets and
+  grants and keeps its data (the `permissions.sql` tables with their ledger,
+  an archetype schema, its memory trees). The operator deletes that data in a
+  separate, previewed step for an uninstalled plugin. A later SQL grant over
+  existing tables asks the operator to adopt them first, so write migrations
+  that also work on tables an earlier version left behind. To check credentials after install, export
   `verifyConnection` (see [02](./02-build-a-capability-plugin.md#checking-the-connection-verifyconnection)).
 - **`privacy_class`** — `default` or `strict` (stricter PII handling); anything
   else falls back to `default`.
