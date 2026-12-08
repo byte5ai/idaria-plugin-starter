@@ -19,16 +19,26 @@
  * Steps:
  *   0) check the SDK floor: devDependencies["@idaria/plugin-api"] (exact)
  *      must equal the lower bound of manifest compat.core (ADR 0405)
- *   1) esbuild bundle  → dist/plugin.js
+ *   1) empty dist/, then esbuild bundle → dist/plugin.js
  *   2) verify the entry exists
  *   3) stage runtime artefacts into out/<id>-<version>-package/
+ *      (package.json without devDependencies and scripts)
  *   4) zip into out/<id>-<version>.zip
+ *
+ * Every run packs from a clean build: dist/ is deleted first, so the ZIP's
+ * dist/ holds only what this run produced. Anything a step puts into dist/
+ * before this script runs is lost; ship static files from assets/ or copy
+ * them in after the bundle step. If you replace the bundler with plain `tsc`,
+ * keep that rule: delete dist/ AND every *.tsbuildinfo before compiling, and
+ * leave `composite`/`incremental` out of tsconfig.json. With a stale
+ * build-info file `tsc` skips files it believes are emitted, and the ZIP then
+ * misses modules or carries files of deleted sources (idaria-plugin-starter#15).
  *
  * Run `npm run typecheck` separately for the tsc gate.
  */
 
 import { spawnSync } from 'node:child_process';
-import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, statSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { build } from 'esbuild';
@@ -68,6 +78,10 @@ const ESM_BANNER = [
   'const __filename = ___fileURLToPath(import.meta.url);',
   'const __dirname = ___dirname(__filename);',
 ].join('\n');
+
+// dist/ is staged as a whole, so anything an earlier run (or a `tsc` without
+// --noEmit) left there would ship. Start from an empty dist/ on every run.
+rmSync(join(pkgRoot, 'dist'), { recursive: true, force: true });
 
 console.log('▶ esbuild bundle');
 await build({
@@ -111,12 +125,18 @@ mkdirSync(stageDir, { recursive: true });
 
 // Everything the host needs at runtime. `skills/` ships prompt-partials that
 // agents load at activation — it MUST be in the ZIP. node_modules must NOT.
-const INCLUDE = ['manifest.yaml', 'package.json', 'dist', 'assets', 'skills', 'README.md', 'LICENSE', 'NOTICE'];
+const INCLUDE = ['manifest.yaml', 'dist', 'assets', 'skills', 'README.md', 'LICENSE', 'NOTICE'];
 for (const entry of INCLUDE) {
   const src = join(pkgRoot, entry);
   if (!existsSync(src)) continue;
   cpSync(src, join(stageDir, entry), { recursive: true });
 }
+
+// package.json without devDependencies (ADR 0405 §7: the exact SDK pins are
+// build inputs, not a statement about the host; that is compat.core) and
+// without scripts (the host never runs them).
+const { devDependencies: _devDependencies, scripts: _scripts, ...stagedPkg } = pkg;
+writeFileSync(join(stageDir, 'package.json'), `${JSON.stringify(stagedPkg, null, 2)}\n`);
 
 // --- 4) zip ----------------------------------------------------------------
 const zipPath = join(pkgRoot, 'out', `${safeName}-${pkg.version}.zip`);
