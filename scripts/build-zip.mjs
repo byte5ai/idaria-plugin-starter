@@ -25,8 +25,10 @@
  *      (package.json without devDependencies and scripts)
  *   4) zip into out/<id>-<version>.zip
  *
- * Every run packs from a clean build: dist/ is deleted first and the ZIP gets
- * only what this run produced. If you replace the bundler with plain `tsc`,
+ * Every run packs from a clean build: dist/ is deleted first, so the ZIP's
+ * dist/ holds only what this run produced. Anything a step puts into dist/
+ * before this script runs is lost; ship static files from assets/ or copy
+ * them in after the bundle step. If you replace the bundler with plain `tsc`,
  * keep that rule: delete dist/ AND every *.tsbuildinfo before compiling, and
  * leave `composite`/`incremental` out of tsconfig.json. With a stale
  * build-info file `tsc` skips files it believes are emitted, and the ZIP then
@@ -130,9 +132,9 @@ for (const entry of INCLUDE) {
   cpSync(src, join(stageDir, entry), { recursive: true });
 }
 
-// package.json without devDependencies and scripts (ADR 0405 §7): the host
-// never installs or runs them, and the exact SDK pins are build inputs, not a
-// statement about the host (that is compat.core).
+// package.json without devDependencies (ADR 0405 §7: the exact SDK pins are
+// build inputs, not a statement about the host; that is compat.core) and
+// without scripts (the host never runs them).
 const { devDependencies: _devDependencies, scripts: _scripts, ...stagedPkg } = pkg;
 writeFileSync(join(stageDir, 'package.json'), `${JSON.stringify(stagedPkg, null, 2)}\n`);
 

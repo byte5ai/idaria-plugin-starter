@@ -358,12 +358,14 @@ Regeln:
   muss auf Ersteres zeigen.
 - **Kein `node_modules/`** — esbuild bundlet deine Nicht-Host-Deps in
   `dist/plugin.js`; die idaria-SDK-Pakete bleiben external, sie liefert der Host.
-- **`package.json` kommt ohne `devDependencies` und `scripts` in die ZIP**
-  (idaria ADR 0405 §7). Der Host installiert und startet sie nie; die exakten
-  SDK-Versionen sind Eingaben des Builds, welche Hosts du unterstützt, sagt
-  `compat.core`.
+- **`package.json` kommt ohne `devDependencies` und `scripts` in die ZIP.** Der
+  Host installiert und startet sie nie. Die exakten SDK-Versionen sind Eingaben
+  des Builds, welche Hosts du unterstützt, sagt `compat.core` (idaria ADR 0405
+  §7).
 - **Jeder Build beginnt sauber.** Das Skript löscht `dist/`, bevor es bundlet;
-  die ZIP enthält also nur, was dieser Lauf erzeugt hat. Kompilierst du
+  `dist/` in der ZIP enthält also nur, was dieser Lauf erzeugt hat. Was ein
+  Schritt vor dem Skript nach `dist/` legt, geht verloren; statische Dateien
+  gehören nach `assets/` oder werden nach dem Bundeln kopiert. Kompilierst du
   stattdessen mit reinem `tsc`, gilt dieselbe Regel: vor `tsc` `dist/` und jede
   `*.tsbuildinfo` löschen, `composite` und `incremental` nicht in die
   `tsconfig.json`. Mit einer veralteten Build-Info überspringt `tsc` Dateien,

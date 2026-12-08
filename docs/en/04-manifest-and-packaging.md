@@ -344,11 +344,13 @@ Rules:
   `lifecycle.entry` must point at the former.
 - **No `node_modules/`** — esbuild bundles your non-host deps into
   `dist/plugin.js`; the idaria SDK packages stay external, the host supplies them.
-- **`package.json` goes in without `devDependencies` and `scripts`** (idaria
-  ADR 0405 §7). The host never installs or runs them; the exact SDK pins are
-  build inputs, while `compat.core` states which hosts you support.
+- **`package.json` goes in without `devDependencies` and `scripts`.** The host
+  never installs or runs them. The exact SDK pins are build inputs, while
+  `compat.core` states which hosts you support (idaria ADR 0405 §7).
 - **Every build starts clean.** The script deletes `dist/` before it bundles, so
-  the ZIP holds only what this run produced. If you compile with plain `tsc`
+  the ZIP's `dist/` holds only what this run produced. Anything a step puts into
+  `dist/` before the script runs is lost; ship static files from `assets/` or
+  copy them in after the bundle step. If you compile with plain `tsc`
   instead, keep the rule: delete `dist/` and every `*.tsbuildinfo` before `tsc`,
   and leave `composite` and `incremental` out of `tsconfig.json`. With a stale
   build-info file `tsc` skips files it believes are already emitted, and the
