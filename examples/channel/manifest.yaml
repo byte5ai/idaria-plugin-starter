@@ -38,10 +38,6 @@ depends_on: []
 
 lifecycle:
   entry: "dist/plugin.js"            # the module that exports activate(ctx, core)
-  uninstall_policy:
-    entities: "delete"
-    memory: "delete"
-    secrets: "delete"
 
 setup:
   # `guide` (OPTIONAL) — localized markdown shown on the Hub page and in the

@@ -50,10 +50,6 @@ is_reference_only: true        # OB-29-0: aus dem Store ausblenden; nur
 
 lifecycle:
   entry: "dist/plugin.js"      # erforderlich; das Modul, das activate(...) exportiert
-  uninstall_policy:            # Schema-Feld; der aktuelle Core wertet es nicht aus
-    entities: "delete"         # "keep" | "quarantine" | "delete"
-    memory:   "delete"
-    secrets:  "delete"
 
 setup:
   guide:                       # optionale lokalisierte Anleitung (Markdown)
@@ -403,11 +399,28 @@ ein Feld nur, wenn du die Capability nutzt, die es gated.
   Labels von Enum-Optionen schreibst du als `{ en: "…", de: "…" }`. Ein nackter
   String lädt weiter, gilt aber als Englisch und erscheint unverändert in jeder
   UI-Sprache. `identity.name` bleibt ein schlichter String.
-- **Felder, die der aktuelle Core nicht auswertet** —
-  `lifecycle.uninstall_policy`, `lifecycle.hooks`, `setup.self_test` und
-  `skills[].shareable` werden akzeptiert, aber heute liest sie nichts. Um
-  Credentials nach der Installation zu prüfen, exportiere `verifyConnection`
-  (siehe [02](./02-capability-plugin-bauen.md#die-verbindung-prüfen-verifyconnection)).
+- **Felder, die der aktuelle Core nicht auswertet** — `lifecycle.hooks`,
+  `setup.self_test` und `skills[].shareable` werden akzeptiert, aber heute
+  liest sie nichts. Um Credentials nach der Installation zu prüfen,
+  exportiere `verifyConnection` (siehe
+  [02](./02-capability-plugin-bauen.md#die-verbindung-prüfen-verifyconnection)),
+  der Ersatz für `setup.self_test`.
+- **`lifecycle.uninstall_policy` ist veraltet** (idaria ADR 0425). Der Host
+  nimmt das Feld noch an und loggt einen Hinweis, wertet es aber nie aus;
+  lass es weg. Was mit den Daten deines Plugins passiert: Eine Deinstallation
+  löscht seine Secrets und Freigaben und behält seine Daten (die
+  `permissions.sql`-Tabellen samt Ledger, ein Archetyp-Schema, seine
+  Memory-Bäume). Der Operator löscht diese Daten in einem eigenen Schritt mit
+  Vorschau, wenn das Plugin nicht mehr installiert ist. Tabellen über
+  Migrationen anlegen oder in `permissions.sql.tables` deklarieren, sonst
+  findet der Löschschritt sie nicht. Was der User-Purge mit den Zeilen einer
+  Person tut, steht oben unter `permissions.sql.tables` (ADR 0426). Ein
+  Neuinstall unter derselben ID fragt den Operator vorher, ob er behaltene
+  Memory-Bäume, Zeilen und Dateien übernimmt oder erst löscht (ADR 0441, ab
+  Core 0.313.0); über vorhandene Tabellen fragt die SQL-Freigabe (ADR 0425).
+  Für Autor:innen heißt das: Memory-Inhalte einer älteren Version lesen
+  können. Schreib Migrationen außerdem so, dass sie auch auf Tabellen einer
+  früheren Version laufen.
 - **`privacy_class`** — `default` oder `strict` (strengere PII-Behandlung);
   alles andere fällt auf `default` zurück.
 - **`is_reference_only: true`** — blendet das Plugin aus dem Operator-Store
