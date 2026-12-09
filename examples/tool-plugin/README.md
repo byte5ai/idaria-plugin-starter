@@ -3,8 +3,9 @@
 A minimal idaria **capability plugin** of kind `tool`. It registers two native
 tools, `hello_say` and `hello_stats`, and serves a small **Greetings** page
 that works in the browser (behind the idaria session) and as a Microsoft Teams
-tab (kernel Teams SSO, plugin-api 1.51.0+). Use it as the skeleton for your own
-tools.
+tab (kernel Teams SSO). `hello_stats` and the page sit behind the access scope
+`hello.stats`, which the operator binds to people and groups (ADR 0424). Use it
+as the skeleton for your own tools.
 
 A plugin delivers tools; it is **not** an agent. It has no persona, no system
 prompt and no model loop of its own. The operator grants its tools to an agent
@@ -17,7 +18,7 @@ English and one German).
 | File | Purpose |
 | --- | --- |
 | `manifest.yaml` | Identity (`kind: "tool"`), install form, one `capabilities` entry per tool with its `side_effects`, playbook, permissions, `agent_templates`. |
-| `src/plugin.ts` | Exports `activate(ctx)`; registers both tools with `ctx.tools.register` and the page routes; returns `{ close }`. |
+| `src/plugin.ts` | Exports `activate(ctx)`; registers both tools with `ctx.tools.register` and the page routes (`hello_stats` and the page with the access scope `hello.stats`, only when `ctx.accessScopes` is there); returns `{ close }`. |
 | `src/greetingsPage.ts` | The page with plugin data, one router for both mounts. |
 | `src/teamsTab.ts` | Teams-tab surface: data-free shell (`'public'`) + data router (`'teams-sso'`) with a fail-closed guard. |
 | `assets/icon.svg` | Store icon. |
@@ -31,7 +32,8 @@ npm run build -w examples/tool-plugin
 ```
 
 Upload that ZIP in the idaria admin UI (**Store → Upload**). It needs a host
-whose plugin-api is 1.120.0 or newer (`compat.core`). That floor equals the
+whose plugin-api is 1.135.0 or newer (`compat.core`, the first host that
+enforces access scopes). That floor equals the
 exact `@idaria/plugin-api` devDependency in `package.json`; the build fails
 when the two differ, so raise both together to use a newer API.
 

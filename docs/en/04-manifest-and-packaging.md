@@ -94,6 +94,8 @@ permissions:                   # least-privilege; omitted = denied
   public_paths: []                       # prefixes served WITHOUT an idaria session
                                          # (auth 'public' | 'custom' | 'teams-sso');
                                          # operator must grant each one
+  access_scopes: []                      # { id, label, reason }: what needs protecting;
+                                         # the operator binds each to people and groups
   sql:                                   # plugin-owned Postgres tables → ctx.sql,
     ledger: "plg_you_your_plugin_migrations" # after an operator grant
     migrations: "migrations"
@@ -235,6 +237,12 @@ field only when you use the capability it gates.
   registers a router at, never under a core route. The operator grants each
   entry in the install dialog or on the store page; ungranted, it is not
   served. See [Pages and Teams tabs](./02-build-a-capability-plugin.md#pages-and-teams-tabs).
+- **`permissions.access_scopes`** — data only some people may see (ADR 0424,
+  plugin-api 1.135.0): a list of `{ id, label, reason }`, at most 16. The
+  plugin registers routes with `{ scope }` and tools with `{ accessScope }`;
+  the operator binds each scope to people and groups on the plugin page;
+  administrators hold every scope. See
+  [Access scopes](./02-build-a-capability-plugin.md#access-scopes-who-may-see-a-page-or-a-tools-data).
 - **`permissions.sql`** — `{ ledger, migrations?, handoff? }`: plugin-owned
   tables. The ledger name must start with `plg_` plus your sanitized plugin
   id. After the
@@ -248,6 +256,79 @@ field only when you use the capability it gates.
   `memoryStore@1` may read and change. The first plugin to use a tree owns
   it; another plugin gets `MemoryPathError`. Every plugin reads `core` and
   the `_*` trees and changes neither (idaria ADR-0256).
+- **`permissions.sql.tables`** — the tables you own and what a user purge does
+  with a person's rows in them (idaria ADR-0426, `@idaria/plugin-api` >= 1.137.0;
+  an older host ignores the key). List **every** table, also those without
+  person data (`person: none`); a table with data and no entry is reported
+  to the operator as "holds data this purge cannot reach". Per table:
+  `person.keys` (`column`, optional `json_path` for a value inside jsonb, and a
+  `form`: `idaria_user_id`, `account_id`, `channel_identity`, `channel_user_id`,
+  `aad_object_id`, `principal`, `routing_principal`, `email`) and an `action`:
+  `delete` removes the row; `anonymize` keeps it and applies `set` per column
+  (`null`, `{ value: "text" }` or `pseudonym`; every key column needs a `set`
+  entry). Group data (a vote, a closing) should be `anonymize`, personal
+  records `delete`. `free_text` names prose columns; the purge does not search
+  them. Names match `^[a-z_][a-z0-9_]{0,62}$`. List child tables before parents:
+  the kernel runs the list in order. A name must be under your `plg_` prefix,
+  one your migrations create, or outside every `plg_` prefix; never a kernel
+  table or another plugin's. A malformed declaration fails the activation with
+  `plugin.person_data_invalid`. The kernel stores the declaration, so the
+  purge still reaches your data after the plugin is uninstalled.
+
+  ```yaml
+  permissions:
+    sql:
+      ledger: plg_acme_notes_migrations
+      tables:
+        - name: plg_acme_notes_comments       # deleted with the person
+          person:
+            keys: [{ column: author_principal, form: principal }]
+            action: delete
+        - name: plg_acme_notes_participants   # the row stays, the person goes
+          person:
+            keys:
+              - { column: principal_id, form: principal }
+              - { column: email, form: email }
+            action: anonymize
+            set: { principal_id: pseudonym, display_name: { value: "removed" }, email: null }
+            free_text: [note]
+        - name: plg_acme_notes_settings       # no person data
+          person: none
+  ```
+
+  Contract test (`node --test`), so a typo fails in your CI and not in a
+  purge:
+
+  ```ts
+  import { parseSqlTablesDeclaration } from '@idaria/plugin-api';
+  import { parse } from 'yaml';
+  import { readFileSync } from 'node:fs';
+  import { test } from 'node:test';
+  import assert from 'node:assert/strict';
+
+  test('person data declaration is valid and complete', () => {
+    const manifest = parse(readFileSync('manifest.yaml', 'utf8'));
+    const { tables, issues } = parseSqlTablesDeclaration(manifest.permissions.sql.tables);
+    assert.deepEqual(issues, []);
+    // every table your migrations create appears in the declaration
+    assert.deepEqual(tables.map((t) => t.name).sort(), [
+      'plg_acme_notes_comments',
+      'plg_acme_notes_participants',
+      'plg_acme_notes_settings',
+    ]);
+  });
+  ```
+
+  `parseSqlTablesDeclaration` ships with `@idaria/plugin-api` 1.137.0, which is
+  not on npm until the idaria core release that contains ADR-0426 is
+  published; raise the devDependency (and `compat.core`) then.
+- **`permissions.memory.person_paths`** — per-person files or folders in your
+  own memory trees that a user purge deletes, e.g.
+  `["pairings/{channel_user_id}.json"]`. A template starts with one of your
+  `permissions.memory.trees`, has exactly one `{form}` placeholder (a form
+  from the list above, not in the first segment) and no `..`. Delete only. A
+  file that holds several people (`members.json`) is not reachable: store one
+  file per person or use a table. `parsePersonPathsDeclaration` reads it.
 - **`jobs`** — scheduled background work (`{ name, schedule, timeout_ms,
   overlap }`; `schedule` is a cron string, `{ cron }` or `{ interval_ms }`;
   `overlap: skip | queue`). Needs the host scheduler; the same check guards
@@ -400,9 +481,13 @@ ZIP name (`out/<id>-<version>.zip`) changes with it.
 - [ ] Every `ctx.secrets`/`ctx.config` key has a `setup.fields` entry.
 - [ ] Third-party setup (if any) documented in a localized `setup.guide`.
 - [ ] `permissions` list exactly the hosts/namespaces you use — no more.
+- [ ] Every table you own is in `permissions.sql.tables` (`person: none` if it holds no person data); the contract test passes.
 - [ ] Every route has the right `auth`; pages with data are `'session'` or
       `'teams-sso'`, never `'public'`; every non-session prefix lies beneath a
       `public_paths` entry.
+- [ ] Data only some people may see has an access scope in
+      `permissions.access_scopes`, is registered with `scope`/`accessScope`
+      only when `ctx.accessScopes` exists, and `compat.core` is `>=1.135.0`.
 - [ ] Every name you pass to `ctx.services.get`/`getOptional` is under
       `requires`/`optional_requires`.
 - [ ] `npm run typecheck` clean, `npm run build` produces the ZIP.
