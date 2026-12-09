@@ -386,16 +386,23 @@ field only when you use the capability it gates.
   plain string.
 - **Fields the current core does not act on** — `lifecycle.hooks`,
   `setup.self_test` and `skills[].shareable` are accepted but nothing reads
-  them today.
+  them today. To check credentials after install, export `verifyConnection`
+  (see [02](./02-build-a-capability-plugin.md#checking-the-connection-verifyconnection)),
+  the replacement for `setup.self_test`.
 - **`lifecycle.uninstall_policy` is deprecated** (idaria ADR 0425). The host
   still accepts it and logs a notice, but never evaluates it; leave it out.
   What happens to your plugin's data: an uninstall deletes its secrets and
   grants and keeps its data (the `permissions.sql` tables with their ledger,
   an archetype schema, its memory trees). The operator deletes that data in a
-  separate, previewed step for an uninstalled plugin. A later SQL grant over
-  existing tables asks the operator to adopt them first, so write migrations
-  that also work on tables an earlier version left behind. To check credentials after install, export
-  `verifyConnection` (see [02](./02-build-a-capability-plugin.md#checking-the-connection-verifyconnection)).
+  separate, previewed step for an uninstalled plugin. Create tables through
+  migrations or declare them in `permissions.sql.tables`, otherwise the
+  delete step does not find them. What the user purge does with a person's
+  rows is described under `permissions.sql.tables` above (ADR 0426).
+  A reinstall under the same ID first asks the operator whether to adopt the
+  kept memory trees, rows and files or to delete them first (ADR 0441, core
+  0.313.0 and later); over existing tables the SQL grant asks (ADR 0425).
+  For authors: be able to read memory content written by an older version.
+  Also write migrations that work on tables an earlier version left behind.
 - **`privacy_class`** — `default` or `strict` (stricter PII handling); anything
   else falls back to `default`.
 - **`is_reference_only: true`** — hides the plugin from the operator store and
