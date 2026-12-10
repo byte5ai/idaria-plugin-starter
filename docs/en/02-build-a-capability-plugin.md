@@ -435,7 +435,8 @@ and owns ([04](./04-manifest-and-packaging.md)). Its own notes go through
 
 A plugin can serve its own HTTP routes with
 `ctx.routes.register(prefix, router, options)`. The host wraps your Express
-router in a fixed chain: deactivation guard → auth → body parser → your router.
+router in a fixed chain: deactivation guard → auth check, and from inside that
+check the body parser and your router.
 
 **`auth`** (default `'session'`):
 
@@ -522,19 +523,31 @@ permissions:
   error line.
 - **The data router** is **one** router for all pages: the host dispatches a
   granted path to a single route entry, so several routers on the same prefix
-  would serve only the first. Its **first** middleware is a fail-closed guard
-  for older hosts that do not know `'teams-sso'`:
+  would serve only the first. It holds one fail-closed check for older hosts
+  that do not know `'teams-sso'`, and the pages run **from inside** that
+  check:
 
   ```ts
+  const pagesRouter = express.Router();
+  pagesRouter.use(pageRouter);  // reuse the session page's renderers
+
   data.use((req, res, next) => {
     if (!(req as { teamsSsoUser?: unknown }).teamsSsoUser) {
       res.status(401).json({ code: 'auth.teams_sso_required' });
       return;
     }
-    next();
+    pagesRouter(req, res, next);
   });
-  data.use(pageRouter);   // reuse the session page's renderers
   ```
+
+  Do not write the check as a layer that calls `next()` and mount the pages
+  as a later layer (`data.use(check); data.use(pageRouter)`). Then every way
+  the check hands the request on leads to the pages, not only the branch that
+  saw a user. Called from inside the check, the pages have one way in. Newer
+  hosts (core 0.315.5 and later, ADR 0449 in the idaria repo) run a plugin's
+  `'session'` and `'teams-sso'` routers the same way; the check in your
+  router keeps the pattern on every host. Build any authentication check of
+  your own in front of a router like this.
 
 - **The `uiRoutes` descriptor** points at the shell (`/teams<path>`), because
   channel-teams pins that path as the tab URL.
@@ -619,7 +632,10 @@ if (ctx.accessScopes) {
   `req.idariaCaller` (`readRouteCaller(req)`) on every `'session'` and
   `'teams-sso'` route; `requireRouteScope(req, id)` and `routeScopeGuard(id)`
   from `@idaria/plugin-api` refuse when the caller does not hold the scope or
-  no caller was stated. `ctx.accessScopes.routeCallerHolds(req, id)` asks the
+  no caller was stated. Prefer `requireRouteScope(req, id)` at the top of the
+  handler, so the handler's work runs only after it; `routeScopeGuard(id)`
+  is the same check as a layer and relies on the host's check in front of
+  your router. `ctx.accessScopes.routeCallerHolds(req, id)` asks the
   kernel again, for a response that stays open.
 - **Tools:** the kernel runs a tool registered with `accessScope` only when
   everyone its answer reaches holds the scope. In a run no person's message

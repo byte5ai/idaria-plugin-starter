@@ -65,7 +65,8 @@ npm ci             # das ganze Setup: Toolchain + idaria-SDK-Pakete von npm
 npm run build:tool       # -> examples/tool-plugin/out/acme-tool-hello-0.1.0.zip
 npm run build:channel    # -> examples/channel/out/acme-channel-webhook-0.1.0.zip
 
-# oder alles typechecken / bauen:
+# oder alles testen / typechecken / bauen:
+npm test
 npm run typecheck
 npm run build
 ```

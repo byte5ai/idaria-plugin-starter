@@ -452,7 +452,8 @@ und die übrigen `_*`-Bäume und ändert nur die Top-Level-Bäume, die es unter
 
 Ein Plugin kann mit `ctx.routes.register(prefix, router, options)` eigene
 HTTP-Routen ausliefern. Der Host legt eine feste Kette um deinen
-Express-Router: Deaktivierungs-Guard → Auth → Body-Parser → dein Router.
+Express-Router: Deaktivierungs-Guard → Auth-Prüfung, und aus dieser Prüfung
+heraus Body-Parser und dein Router.
 
 **`auth`** (Default `'session'`):
 
@@ -542,20 +543,32 @@ permissions:
   zeigt sie eine Fehlerzeile.
 - **Der Daten-Router** ist **ein** Router für alle Seiten: Der Host leitet
   einen freigegebenen Pfad an genau einen Routen-Eintrag weiter, mehrere
-  Router auf demselben Prefix würden also nur den ersten bedienen. Seine
-  **erste** Middleware ist ein Guard, der für ältere Hosts ohne `'teams-sso'`
-  geschlossen bleibt:
+  Router auf demselben Prefix würden also nur den ersten bedienen. Er enthält
+  eine Prüfung, die für ältere Hosts ohne `'teams-sso'` geschlossen bleibt,
+  und die Seiten laufen **aus dieser Prüfung heraus**:
 
   ```ts
+  const pagesRouter = express.Router();
+  pagesRouter.use(pageRouter);  // die Renderer der Session-Seite wiederverwenden
+
   data.use((req, res, next) => {
     if (!(req as { teamsSsoUser?: unknown }).teamsSsoUser) {
       res.status(401).json({ code: 'auth.teams_sso_required' });
       return;
     }
-    next();
+    pagesRouter(req, res, next);
   });
-  data.use(pageRouter);   // die Renderer der Session-Seite wiederverwenden
   ```
+
+  Schreib die Prüfung nicht als Layer, der `next()` aufruft, mit den Seiten
+  als späterem Layer (`data.use(check); data.use(pageRouter)`). Dann führt
+  jeder Weg, auf dem die Prüfung den Request weitergibt, zu den Seiten, nicht
+  nur der Zweig, der einen Nutzer gesehen hat. Aus der Prüfung heraus
+  aufgerufen haben die Seiten genau einen Zugang. Neuere Hosts (Core 0.315.5
+  und später, ADR 0449 im idaria-Repo) rufen die `'session'`- und
+  `'teams-sso'`-Router eines Plugins genauso auf; die Prüfung in deinem
+  Router hält das Muster auf jedem Host. Bau jede eigene
+  Authentifizierungsprüfung vor einem Router so.
 
 - **Der `uiRoutes`-Eintrag** zeigt auf die Hülle (`/teams<path>`), weil
   channel-teams genau diesen Pfad als Tab-URL festhält.
@@ -645,7 +658,10 @@ if (ctx.accessScopes) {
   `'session'`- und `'teams-sso'`-Route in `req.idariaCaller`
   (`readRouteCaller(req)`); `requireRouteScope(req, id)` und
   `routeScopeGuard(id)` aus `@idaria/plugin-api` lehnen ab, wenn der Aufrufer
-  den Scope nicht hält oder kein Aufrufer genannt ist.
+  den Scope nicht hält oder kein Aufrufer genannt ist. Nimm bevorzugt
+  `requireRouteScope(req, id)` am Anfang des Handlers, dann läuft seine Arbeit
+  erst danach; `routeScopeGuard(id)` ist dieselbe Prüfung als Layer und
+  verlässt sich auf die Prüfung des Hosts vor deinem Router.
   `ctx.accessScopes.routeCallerHolds(req, id)` fragt den Kernel erneut, für
   eine Antwort, die offen bleibt.
 - **Tools:** Ein mit `accessScope` registriertes Tool führt der Kernel nur
