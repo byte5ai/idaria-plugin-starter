@@ -20,7 +20,8 @@ English and one German).
 | `manifest.yaml` | Identity (`kind: "tool"`), install form, one `capabilities` entry per tool with its `side_effects`, playbook, permissions, `agent_templates`. |
 | `src/plugin.ts` | Exports `activate(ctx)`; registers both tools with `ctx.tools.register` and the page routes (`hello_stats` and the page with the access scope `hello.stats`, only when `ctx.accessScopes` is there); returns `{ close }`. |
 | `src/greetingsPage.ts` | The page with plugin data, one router for both mounts. |
-| `src/teamsTab.ts` | Teams-tab surface: data-free shell (`'public'`) + data router (`'teams-sso'`) with a fail-closed guard. |
+| `src/teamsTab.ts` | Teams-tab surface: data-free shell (`'public'`) + data router (`'teams-sso'`) whose fail-closed check runs the pages itself. |
+| `test/teamsTab.test.mjs` | Tests for the data router (`npm test`). |
 | `assets/icon.svg` | Store icon. |
 
 ## Build a ZIP
@@ -55,7 +56,8 @@ when the two differ, so raise both together to use a newer API.
    provider yourself.
 6. Rewrite `agent_templates` for your role: the persona goes there, never into
    the manifest as `persona`/`system_prompt`, and no `AGENT.md`.
-7. No pages? Delete `greetingsPage.ts`, `teamsTab.ts`, the page block in
+7. No pages? Delete `greetingsPage.ts`, `teamsTab.ts`,
+   `test/teamsTab.test.mjs` with the `test` script, the page block in
    `plugin.ts`, the manifest's `public_paths` entry and the `express`
    devDependencies.
 8. Keeping the page? Rename the `/p/tool-hello` mount and the `public_paths`

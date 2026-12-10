@@ -8,6 +8,7 @@
   "license": "MIT",
   "scripts": {
     "typecheck": "tsc --noEmit",
+    "test": "node --test test/*.test.mjs",
     "build": "node ../../scripts/build-zip.mjs",
     "clean": "rm -rf dist out"
   },

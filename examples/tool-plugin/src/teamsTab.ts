@@ -104,17 +104,26 @@ export function createTeamsTabRouters(opts: TeamsTabOptions): { shell: Router; d
     });
   }
 
+  const pagesRouter = express.Router();
+  for (const router of opts.pageRouters) pagesRouter.use(router);
+
   const data = express.Router();
-  // FIRST middleware, fail-closed: a core older than plugin-api 1.51.0 does
-  // not know `auth: 'teams-sso'` and never sets `req.teamsSsoUser`. Without
-  // this guard such a core could hand the pages out unauthenticated.
+  // Fail-closed check: a core older than plugin-api 1.51.0 does not know
+  // `auth: 'teams-sso'` and never sets `req.teamsSsoUser`. Without this check
+  // such a core could hand the pages out unauthenticated.
+  //
+  // The pages run from INSIDE the check, never as a later layer of `data`:
+  // the only way to them is the branch that saw a verified user. If the check
+  // throws or ends any other way, no page runs (the rule the kernel applies
+  // to a plugin's 'session' and 'teams-sso' routes, ADR 0449). Pass the pages
+  // the `next` the check was called with, so an unknown path still falls
+  // through to the host.
   data.use((req, res, next) => {
     if (!(req as { teamsSsoUser?: unknown }).teamsSsoUser) {
       res.status(401).json({ code: 'auth.teams_sso_required' });
       return;
     }
-    next();
+    pagesRouter(req, res, next);
   });
-  for (const router of opts.pageRouters) data.use(router);
   return { shell, data };
 }
