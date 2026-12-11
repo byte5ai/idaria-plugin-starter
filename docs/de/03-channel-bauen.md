@@ -1,7 +1,7 @@
 # 03 · Channel bauen
 
 Ein **Channel** verbindet eine externe Oberfläche — Discord, Slack, Telegram,
-einen schlichten Webhook — mit dem Orchestrator. Er empfängt native Events,
+einen schlichten Webhook — mit den Agenten von idaria. Er empfängt native Events,
 übersetzt sie in die Core-`IncomingTurn`-Form, treibt einen Turn an und rendert
 die Antwort zurück. Das ausgearbeitete Beispiel ist
 [`examples/channel`](../../examples/channel) — `@acme/channel-webhook`.
@@ -25,7 +25,7 @@ Routes). `core` ist die Channel-spezifische API:
 
 | `core`-Methode | Wofür |
 | --- | --- |
-| `handleTurnStream(turn)` | Treibt einen Orchestrator-Turn an; liefert `ChatStreamEvent`s. |
+| `handleTurnStream(turn)` | Treibt einen Agent-Turn an; liefert `ChatStreamEvent`s. |
 | `registerRoute / registerRouter` | Mountet Channel-scoped HTTP direkt an der App. Das umgeht die `auth`-Modi und `public_paths`-Freigaben von `ctx.routes`: Unter `/api` beantwortet das Session-Gate des Hosts anonyme Aufrufer zuerst mit 401, außerhalb von `/api` schützt sie nichts. Nimm lieber `ctx.routes.register` mit explizitem `auth`. |
 | `resolveIdentity(ref)` | Löst eine native User-Ref zu einer Plattform-Identität auf. |
 | `log(level, msg, ctx)` | Channel-scoped Logging. |
@@ -79,7 +79,7 @@ Cards. Greif nie auf `event.text` direkt auf der Union zu — nur der
 
 ### Bewusste Nicht-Antworten droppen (`NO_REPLY`)
 
-Ein Orchestrator kann entscheiden, dass ein Turn **keine** nutzersichtbare
+Ein Agent kann entscheiden, dass ein Turn **keine** nutzersichtbare
 Antwort verdient — eine Gruppenchat-Nachricht, die nicht an den Bot gerichtet
 war, ein stilles Acknowledgement. Er signalisiert das mit
 `NO_REPLY_SENTINEL` (der Literal-String `"NO_REPLY"`). Ein Channel **MUSS**
@@ -101,17 +101,17 @@ unschuldiges `NO_REPLY`-Substring innerhalb einer echten Antwort.
 ### Den Turn zum gebundenen Agent routen (`channelType` / `channelKey`)
 
 `IncomingTurn` trägt optionale `channelType`- und `channelKey`-Felder. Ein
-**Single-Tenant**-Channel kann sie unbesetzt lassen und den geteilten
-Orchestrator über `core.handleTurnStream` treiben (das macht das Beispiel). Ein
-**Direct-Agent-/Multi-Tenant**-Channel — bei dem der Operator mehrere Agents an
+**Single-Tenant**-Channel kann sie unbesetzt lassen und die geteilte
+Agentenlaufzeit über `core.handleTurnStream` treiben (das macht das Beispiel). Ein
+**Direct-Agent-/Multi-Tenant**-Channel — bei dem der Administrator mehrere Agents an
 unterschiedliche `(channelType, channelKey)`-Routen bindet — **MUSS beide
 setzen** und den gebundenen Agent **pro Turn** auflösen:
 
 ```ts
 import { resolveChatAgentForChannel } from '@idaria/channel-sdk';
 
-// channelType ist konstant fürs Plugin; channelKey ist die Konversation,
-// die der Operator im Dashboard gebunden hat.
+// channelType ist konstant fürs Plugin; channelKey ist der Chat,
+// die der Administrator im Dashboard gebunden hat.
 const agent = resolveChatAgentForChannel(ctx, 'teams', conversationId);
 if (!agent) throw new Error('orchestrator unavailable');
 const semantic = await agent.chat({ userMessage: turn.text /* …, sessionScope, userId */ });
@@ -173,7 +173,7 @@ Signiere nie `JSON.stringify(req.body)`: Neu serialisieren ändert die Bytes.
 `auth: 'custom'` ist die Zusage, dass der Router **jeden** Request
 authentifiziert. Das Beispiel lehnt deshalb alle Aufrufe ab (503), solange kein
 Signing Secret gesetzt ist, und meldet das über `ctx.status`. Nach der
-Installation gibt der Operator `/api/example-channel/webhook` frei; bis dahin
+Installation gibt der Administrator `/api/example-channel/webhook` frei; bis dahin
 liefert der Host die Route nicht aus.
 
 ### Websocket / long-poll
@@ -204,7 +204,7 @@ admin_ui_path: "/api/example-channel/admin/index.html"
 ctx.routes.register('/api/example-channel/admin', createAdminRouter({ ... }), { auth: 'session' });
 ```
 
-Das Web-UI rendert diesen Pfad für angemeldete Operatoren in einem iframe,
+Das Web-UI rendert diesen Pfad für angemeldete Administratoren in einem iframe,
 deshalb bleibt es eine `'session'`-Route. Nutze auf der Seite **relative**
 `fetch()`-URLs (das iframe läuft über einen `/bot-api`-Rewrite), beantworte
 jeden JSON-Endpoint mit `{ ok: true, … }` / `{ ok: false, error }`, exponiere
@@ -227,7 +227,7 @@ gebundelt, zur Laufzeit liefert sie der Host (siehe
 
 ## Capabilities & Adapters
 
-Deklariere, was deine Oberfläche unterstützt, damit der Orchestrator Features
+Deklariere, was deine Oberfläche unterstützt, damit die Agentenlaufzeit Features
 gaten kann:
 
 ```yaml
@@ -250,7 +250,7 @@ npm run build -w examples/channel
 ```
 
 > **Dokumentiere das Bot-Setup.** Ein Channel braucht fast immer, dass der
-> Operator zuerst beim Anbieter einen Bot/eine App anlegt (Token, Webhook-Secret,
+> Administrator zuerst beim Anbieter einen Bot/eine App anlegt (Token, Webhook-Secret,
 > Einladung). Schreib diese Schritte in eine lokalisierte `setup.guide` im
 > Manifest — sie wird auf der Hub-Seite und neben dem Install-Formular gerendert.
 > Siehe [Manifest & Packaging](./04-manifest-und-packaging.md).

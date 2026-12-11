@@ -37,7 +37,7 @@ When you upload and install the ZIP, the idaria host:
 1. reads `manifest.yaml` and validates it,
 2. checks `compat.core` against its own `@idaria/plugin-api` version and
    refuses the package if the range excludes it (see below),
-3. records the permissions you declared and asks the operator to grant the
+3. records the permissions you declared and asks the administrator to grant the
    ones that need consent (public paths, SQL, …),
 4. dynamically imports `dist/plugin.js`,
 5. calls `activate(ctx)` (or `activate(ctx, core)` for a channel), then your
@@ -71,7 +71,7 @@ unless the manifest declares the permission that gates them. Guard with
 A plugin is only the delivery form; `identity.kind` says what it delivers:
 `integration`, `tool`, `skill`, `channel`, `model`, `archetype`,
 `system-module` or `agent-template`. The kinds `agent` and `extension` are
-retired: a plugin has no persona and no model loop of its own, it delivers
+gone, and the kernel refuses a package that declares one: a plugin has no personality and no model loop of its own, it delivers
 tools and the agent speaks. See [02](./02-build-a-capability-plugin.md#what-a-plugin-is-and-what-it-is-not).
 
 ## Which idaria version you build against

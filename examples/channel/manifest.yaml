@@ -3,7 +3,7 @@ schema_version: "1"
 # ===========================================================================
 # @acme/channel-webhook — example idaria channel (inbound JSON webhook).
 # A channel ROUTES turns: it receives native events, translates them to the
-# core IncomingTurn shape, drives the orchestrator, and renders the answer
+# core IncomingTurn shape, drives an agent turn, and renders the answer
 # back. It has NO capabilities/playbook of its own (those are for capability plugins).
 # ===========================================================================
 
@@ -41,7 +41,7 @@ lifecycle:
 
 setup:
   # `guide` (OPTIONAL) — localized markdown shown on the Hub page and in the
-  # idaria store. For a channel, walk the operator through creating the bot/app
+  # idaria store. For a channel, walk the administrator through creating the bot/app
   # on the provider and wiring the webhook. Keys are locales (`en`, `de`, …).
   guide:
     en: |
@@ -90,7 +90,7 @@ setup:
 permissions:
   # Prefixes this plugin asks to serve WITHOUT an idaria session. Each entry
   # must be at least two segments deep and lie under `/api/plugins/` or under a
-  # prefix the plugin registers a router at. The operator grants it after
+  # prefix the plugin registers a router at. The administrator grants it after
   # install; ctx.routes.register(prefix, router, { auth: 'custom' }) throws
   # unless the prefix lies beneath an entry here.
   public_paths:

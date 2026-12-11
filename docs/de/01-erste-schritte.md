@@ -38,7 +38,7 @@ Beim Hochladen und Installieren der ZIP macht der idaria-Host Folgendes:
 1. liest `manifest.yaml` und validiert es,
 2. prüft `compat.core` gegen seine eigene `@idaria/plugin-api`-Version und
    lehnt das Paket ab, wenn der Bereich sie nicht einschließt (siehe unten),
-3. merkt sich die deklarierten Permissions und fragt den Operator nach den
+3. merkt sich die deklarierten Permissions und fragt den Administrator nach den
    Freigaben, die Zustimmung brauchen (öffentliche Pfade, SQL, …),
 4. importiert `dist/plugin.js` dynamisch,
 5. ruft `activate(ctx)` auf (oder `activate(ctx, core)` bei einem Channel),
@@ -72,8 +72,8 @@ Deklarationen von
 
 Ein Plugin ist nur die Lieferform; `identity.kind` sagt, was es liefert:
 `integration`, `tool`, `skill`, `channel`, `model`, `archetype`,
-`system-module` oder `agent-template`. Die Kinds `agent` und `extension` sind
-ausgemustert: Ein Plugin hat weder Persona noch eigene Modell-Schleife, es
+`system-module` oder `agent-template`. Die Kinds `agent` und `extension` gibt es
+nicht mehr, der Kernel lehnt ein Paket ab, das eines davon deklariert: Ein Plugin hat weder Persönlichkeit noch eigene Modell-Schleife, es
 liefert Tools, und der Agent spricht. Siehe
 [02](./02-capability-plugin-bauen.md#was-ein-plugin-ist-und-was-nicht).
 

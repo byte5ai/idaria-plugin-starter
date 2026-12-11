@@ -4,11 +4,11 @@ A minimal idaria **capability plugin** of kind `tool`. It registers two native
 tools, `hello_say` and `hello_stats`, and serves a small **Greetings** page
 that works in the browser (behind the idaria session) and as a Microsoft Teams
 tab (kernel Teams SSO). `hello_stats` and the page sit behind the access scope
-`hello.stats`, which the operator binds to people and groups (ADR 0424). Use it
+`hello.stats`, which the administrator binds to people and groups (ADR 0424). Use it
 as the skeleton for your own tools.
 
-A plugin delivers tools; it is **not** an agent. It has no persona, no system
-prompt and no model loop of its own. The operator grants its tools to an agent
+A plugin delivers tools; it is **not** an agent. It has no personality, no system
+prompt and no model loop of its own. The administrator grants its tools to an agent
 in the Agent Builder, and the role you would otherwise write into the plugin
 ships as an inactive **agent template** (`agent_templates` in the manifest, one
 English and one German).
@@ -47,14 +47,14 @@ when the two differ, so raise both together to use a newer API.
    `input_schema`). Set its `side_effects` honestly: `read` reads a system,
    `write` changes a system, `none` touches none. Without an entry the tool
    counts as `unknown`.
-3. Does the plugin talk to a system that needs credentials? Make it
+3. Does the plugin talk to a system that needs secrets? Make it
    `kind: "integration"` instead of `tool`.
 4. Need network access? Add `permissions.network.outbound` and call through
    `ctx.http` only. Never use global `fetch`, `node:http(s)` or an SDK with its
    own networking: the kernel sandboxes them.
 5. Need a model? Use `ctx.llm` (declare `permissions.llm`). Never call a model
    provider yourself.
-6. Rewrite `agent_templates` for your role: the persona goes there, never into
+6. Rewrite `agent_templates` for your agent's job: the personality goes there, never into
    the manifest as `persona`/`system_prompt`, and no `AGENT.md`.
 7. No pages? Delete `greetingsPage.ts`, `teamsTab.ts`,
    `test/teamsTab.test.mjs` with the `test` script, the page block in
@@ -64,7 +64,7 @@ when the two differ, so raise both together to use a newer API.
    entry to your own slug (your id without the `@scope/`).
 
 After install, the browser page is at `/p/tool-hello/greetings`. The Teams
-tab needs an active `@idaria/channel-teams` and the operator's grant of the
+tab needs an active `@idaria/channel-teams` and the administrator's grant of the
 public path `/p/tool-hello/teams`.
 
 See [`docs/en/02-build-a-capability-plugin.md`](../../docs/en/02-build-a-capability-plugin.md)

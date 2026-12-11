@@ -18,7 +18,7 @@ Eine fertige Vorlage zum Forken, mit zwei lauffähigen Beispielen und einem Buil
 
 ---
 
-idaria ist ein agentisches OS: Jede Fähigkeit, jeder Channel und jedes Modell ist ein **Plugin**, das der Host zur Laufzeit lädt, konfiguriert und sandboxed. Ein Plugin ist nur die Lieferform; Agents entstehen im Agent Builder und bekommen die Tools der Plugins, die ein Operator ihnen gewährt. Dieses Repo ist eine fertige Vorlage zum Forken, mit zwei lauffähigen Beispielen und einem Build-Script, das deinen Code in genau die ZIP packt, die das idaria-Admin-UI annimmt.
+idaria ist ein agentisches OS: Jede Fähigkeit, jeder Channel und jedes Modell ist ein **Plugin**, das der Host zur Laufzeit lädt, konfiguriert und sandboxed. Ein Plugin ist nur die Lieferform; Agents entstehen im Agent Builder und bekommen die Tools der Plugins, die ein Administrator ihnen gewährt. Dieses Repo ist eine fertige Vorlage zum Forken, mit zwei lauffähigen Beispielen und einem Build-Script, das deinen Code in genau die ZIP packt, die das idaria-Admin-UI annimmt.
 
 ---
 
@@ -28,16 +28,16 @@ Das `identity.kind` im Manifest eines Plugins ist einer von:
 
 | Kind | Was es ist | Beispiel |
 | --- | --- | --- |
-| `integration` | Zugang zu einem System mit eigenen Zugangsdaten, angeboten als Tools und Services. | gleiche Form wie das Tool-Beispiel |
+| `integration` | Zugang zu einem System mit eigenen Secrets, angeboten als Tools und Services. | gleiche Form wie das Tool-Beispiel |
 | `tool` | Tools mit lokaler Logik, optional mit eigenen Seiten (Browser und Teams-Tab), dazu `agent_templates`. | [`examples/tool-plugin`](./examples/tool-plugin) |
 | `skill` | Ein wiederverwendbares Vorgehen, dem ein Agent folgen kann. | |
 | `channel` | Eine Oberfläche (Discord, Slack, ein Webhook), die Nutzer-Nachrichten rein- und Antworten rausroutet. | [`examples/channel`](./examples/channel) |
-| `model` | Ein Modell-, Embedding- oder Transkriptions-Anbieter; nur das Modell-Gateway des Kernels ruft ihn auf. | |
-| `archetype` | Eine Art von Agent, im Agent Builder wählbar. | |
-| `system-module` | Infrastruktur von idaria selbst. | |
+| `model` | Ein Modell-, Embedding- oder Transkriptions-Provider; nur das Modell-Gateway des Kernels ruft ihn auf. | |
+| `archetype` | Ein Blueprint: eine Art von Agent, im Agent Builder wählbar. | |
+| `system-module` | Eine Systemfunktion: Infrastruktur von idaria selbst. | |
 | `agent-template` | Nur Agent-Vorlagen, keine Tools. | |
 
-`agent` und `extension` sind **ausgemusterte** Kinds (eine frühere `extension` ist ein `system-module`, oder ein `model`-Plugin für einen LLM-Anbieter).
+`agent` und `extension` sind keine Kinds mehr: Der Kernel lehnt ein Paket ab, das eines davon deklariert (was früher eine `extension` war, deklariert `system-module`, oder `model` für einen Modell-Provider).
 
 Alle Plugins teilen einen Vertrag: Du exportierst ein `async activate(...)`, das ein Handle mit `close()` zurückgibt. Der Unterschied liegt darin, was du in der `manifest.yaml` deklarierst und welche `ctx`-Accessoren du nutzt.
 
@@ -45,9 +45,9 @@ Alle Plugins teilen einen Vertrag: Du exportierst ein `async activate(...)`, das
 
 Der Kernel lehnt ein Plugin beim Upload ab, das sie verletzt:
 
-- **Keine Persona.** Kein `persona`/`speaker`/`personality`/`system_prompt` im Manifest, keine `skills` mit `kind: prompt_partial`, keine `AGENT.md` (außer beim Kind `agent-template`). Ein Plugin hat keine eigene Modell-Schleife. Die Rolle, die ein Plugin früher trug, liefert es als **`agent_templates`** (inaktive Vorlagen, je eine pro Sprache), aus denen ein Operator einen Agenten macht.
+- **Keine Persönlichkeit.** Kein `persona`/`speaker`/`personality`/`system_prompt` im Manifest, keine `skills` mit `kind: prompt_partial`, keine `AGENT.md` (außer beim Kind `agent-template`). Ein Plugin hat keine eigene Modell-Schleife. Die Aufgabe, die ein Plugin früher trug, liefert es als **`agent_templates`** (inaktive Vorlagen, je eine pro Sprache), aus denen ein Administrator einen Agenten macht.
 - **Tools deklarieren `side_effects`.** Jedes mit `ctx.tools.register` registrierte Tool hat einen `capabilities`-Eintrag mit `side_effects: read | write | none`; ohne Eintrag gilt es als `unknown`. `activate` gibt `{ close }` zurück, kein Toolkit.
-- **Modelle nur über `ctx.llm`.** Keine rohen Modell-Services (`anthropicClient@1`, `llm@1`, `llmProviderPool`), kein eigener Anthropic-/OpenAI-Client, kein direkter Aufruf eines Modell-Anbieter-Hosts.
+- **Modelle nur über `ctx.llm`.** Keine rohen Modell-Services (`anthropicClient@1`, `llm@1`, `llmProviderPool`), kein eigener Anthropic-/OpenAI-Client, kein direkter Aufruf eines Modell-Provider-Hosts.
 - **Netz nur über `ctx.http`.** Der Kernel sandboxt den globalen `fetch` (`PLUGIN_EGRESS_MODE`); erlaubte Hosts stehen in `permissions.network.outbound`.
 - **`compat.core`** beginnt bei einem neuen Plugin mit `">=1.120.0 <2.0"`: Die Untergrenze ist gleich der exakten `@idaria/plugin-api`-devDependency, der Build prüft das (siehe [unten](#die-sdk-pakete-von-npm)), und 1.120.0 ist die erste Version auf npm. (Die neuen Kinds und `agent_templates` brauchen Hosts ab 1.78.0.)
 
@@ -74,7 +74,7 @@ npm run build
 Danach im idaria **Admin-UI -> Store -> Upload** die ZIP reinziehen.
 
 > ℹ️ Zwei Wege, ein Plugin auszuliefern. Lade die ZIP im Admin-UI hoch, oder
-> veröffentliche sie im **idaria-Hub** unter [hub.idaria.ai](https://hub.idaria.ai)
+> veröffentliche sie im **idaria Hub** unter [hub.idaria.ai](https://hub.idaria.ai)
 > und installiere sie von dort auf jedem Host. Die ZIP, die du hier baust, ist
 > genau das, was beide annehmen.
 

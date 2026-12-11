@@ -12,7 +12,7 @@ identity:
   id: "@you/your-plugin"       # erforderlich; Reverse-DNS, == package.json "name"
   kind: "tool"                 # integration | tool | skill | channel | model |
                                # archetype | system-module | agent-template
-                               # ("agent" und "extension" sind ausgemustert)
+                               # ("agent" und "extension" werden abgelehnt)
   domain: "your-domain"        # kurzer Routing-/Gruppierungs-Key
   name: "Your Plugin"          # Anzeigename
   version: "0.1.0"             # erforderlich; semver, == package.json "version"
@@ -57,7 +57,7 @@ setup:
       ## Create the bot / get the API key, step by step …
     de: |                      # mindestens `en` mitliefern; `de` etc. nach Möglichkeit
       ## Bot anlegen / API-Key besorgen, Schritt für Schritt …
-  fields:                      # Operator-Eingabeformular bei der Installation
+  fields:                      # Administrator-Eingabeformular bei der Installation
     - key: "api_key"
       type: "secret"           # string | url | secret | oauth | enum | boolean | integer | host_list
       label: { en: "API key", de: "API-Key" }      # Sprachkarten, wie description
@@ -72,7 +72,7 @@ setup:
 permissions:                   # Least-Privilege; weggelassen = verweigert
   memory:
     reads: []                            # Namespace-Globs; nur technischer Zustand, ein
-    writes: []                           # Plugin hat keine Konversationserinnerung
+    writes: []                           # Plugin hat keine Chat-Erinnerung
     trees: []                            # eigene Top-Level-Bäume unter /memories für
                                          # memoryStore@1, z. B. ["pairings"]; das erste
                                          # Plugin, das einen Baum benutzt, besitzt ihn.
@@ -94,11 +94,11 @@ permissions:                   # Least-Privilege; weggelassen = verweigert
     audit_mode: "single-host"            # single-host | allowlist | public-web
   public_paths: []                       # Prefixe, die OHNE idaria-Session ausgeliefert
                                          # werden (auth 'public' | 'custom' | 'teams-sso');
-                                         # der Operator gibt jeden einzeln frei
+                                         # der Administrator gibt jeden einzeln frei
   access_scopes: []                      # { id, label, reason }: was geschützt werden muss;
-                                         # der Betreiber bindet es an Personen und Gruppen
+                                         # der Administrator bindet es an Personen und Gruppen
   sql:                                   # plugin-eigene Postgres-Tabellen → ctx.sql,
-    ledger: "plg_you_your_plugin_migrations" # nach Freigabe durch den Operator
+    ledger: "plg_you_your_plugin_migrations" # nach Freigabe durch den Administrator
     migrations: "migrations"
   filesystem: { scratch: false }         # true → ctx.scratch-Verzeichnis
   secrets: { runtime_write: false }      # true → ctx.secrets darf zur Laufzeit schreiben
@@ -127,7 +127,7 @@ playbook:                      # Hinweise in natürlicher Sprache: wann die Tool
   example_prompts: ["…"]
   not_for: ["…"]
 
-agent_templates:               # inaktive Vorlagen für den Agent Builder (die Rolle,
+agent_templates:               # inaktive Vorlagen für den Agent Builder (die Aufgabe,
   - id: "greeter"              #   die ein Plugin nicht selbst tragen darf); eine je Sprache
     name: "Begrüßer"
     short_description: "…"     # <= 80
@@ -176,17 +176,18 @@ channel:
 
 | Kind | In einem Satz |
 | --- | --- |
-| `integration` | Zugang zu einem System mit eigenen Zugangsdaten, angeboten als Tools und Services. |
-| `tool` | Tools mit lokaler Logik und ohne eigene Zugangsdaten. |
+| `integration` | Zugang zu einem System mit eigenen Secrets, angeboten als Tools und Services. |
+| `tool` | Tools mit lokaler Logik und ohne eigene Secrets. |
 | `skill` | Ein wiederverwendbares Vorgehen, dem ein Agent folgen kann. |
 | `channel` | Eine Oberfläche, die Nutzer-Nachrichten rein- und Antworten rausroutet. |
-| `model` | Ein Modell-, Embedding- oder Transkriptions-Anbieter; nur das Modell-Gateway des Kernels ruft ihn auf. |
-| `archetype` | Eine Art von Agent, im Agent Builder wählbar. |
-| `system-module` | Infrastruktur von idaria selbst. |
+| `model` | Ein Modell-, Embedding- oder Transkriptions-Provider; nur das Modell-Gateway des Kernels ruft ihn auf. |
+| `archetype` | Ein Blueprint: eine Art von Agent, im Agent Builder wählbar. |
+| `system-module` | Eine Systemfunktion: Infrastruktur von idaria selbst. |
 | `agent-template` | Nur Agent-Vorlagen, keine Tools. |
 
-`agent` und `extension` sind ausgemustert. Eine frühere `extension` ist ein
-`system-module` (oder ein `model`-Plugin, wenn sie ein LLM-Anbieter ist); ein
+`agent` und `extension` gibt es nicht mehr: Der Kernel lehnt ein Paket ab, das
+eines davon deklariert. Was früher eine `extension` war, deklariert
+`system-module` (oder `model`, wenn es ein Modell-Provider ist); ein
 früheres `agent`-Plugin ist ein `tool`- oder `integration`-Plugin plus
 Agent-Vorlage.
 
@@ -195,11 +196,11 @@ Agent-Vorlage.
 - Kein `persona`, `speaker`, `personality` oder `system_prompt` im Manifest.
 - Kein `skills`-Eintrag mit `kind: prompt_partial`.
 - Keine `AGENT.md` (außer beim Kind `agent-template`).
-- Keine eigene Modell-Schleife und keine Persona: Ein Plugin liefert Tools,
+- Keine eigene Modell-Schleife und keine Persönlichkeit: Ein Plugin liefert Tools,
   der Agent spricht.
 - Modelle nur über `ctx.llm`. Kein `anthropicClient@1`, `llm@1` oder
   `llmProviderPool` unter `requires`, kein eigener Anthropic-/OpenAI-Client,
-  kein direkter `fetch` auf Hosts von Modell-Anbietern. `embeddingClient@1`
+  kein direkter `fetch` auf Hosts von Modell-Providern. `embeddingClient@1`
   und `transcription@1` bleiben erlaubt.
 - Netz nur über `ctx.http` (Allow-List `permissions.network.outbound`). Der
   Kernel sandboxt den globalen `fetch` (`PLUGIN_EGRESS_MODE`).
@@ -241,18 +242,18 @@ ein Feld nur, wenn du die Capability nutzt, die es gated.
   `register()`. Jeder Eintrag ist ein schlichter Pfad mit mindestens zwei
   Segmenten (keine Wildcards, kein Percent-Encoding, höchstens 16 Einträge),
   unter `/api/plugins/` oder unter einem Prefix, an dem das Plugin einen Router
-  registriert, nie unter einer Core-Route. Der Operator gibt jeden Eintrag im
+  registriert, nie unter einer Core-Route. Der Administrator gibt jeden Eintrag im
   Install-Dialog oder auf der Store-Seite frei; ohne Freigabe wird er nicht
   ausgeliefert. Siehe [Seiten und Teams-Tabs](./02-capability-plugin-bauen.md#seiten-und-teams-tabs).
 - **`permissions.access_scopes`** — Daten, die nur manche sehen dürfen (ADR
   0424, plugin-api 1.135.0): eine Liste aus `{ id, label, reason }`, höchstens
   16. Das Plugin registriert Routen mit `{ scope }` und Tools mit
-  `{ accessScope }`; der Betreiber bindet jeden Scope auf der Plugin-Seite an
+  `{ accessScope }`; der Administrator bindet jeden Scope auf der Plugin-Seite an
   Personen und Gruppen; Administratoren halten jeden Scope. Siehe
   [Zugriffsbereiche](./02-capability-plugin-bauen.md#zugriffsbereiche-wer-die-daten-einer-seite-oder-eines-tools-sieht).
 - **`permissions.sql`** — `{ ledger, migrations?, handoff? }`: plugin-eigene
   Tabellen. Der Ledger-Name muss mit `plg_` und deiner bereinigten Plugin-Id
-  beginnen. Nach der Freigabe durch den Operator führt der Host das
+  beginnen. Nach der Freigabe durch den Administrator führt der Host das
   Migrationsverzeichnis vor `activate()` aus und stellt `ctx.sql` bereit.
   Löst das Plugin zusätzlich den geteilten `graphPool` auf, darf jedes
   Statement nur die eigenen Tabellen nennen: Ein Statement mit einer
@@ -267,7 +268,7 @@ ein Feld nur, wenn du die Capability nutzt, die es gated.
   User-Purge mit den Zeilen einer Person darin tut (idaria ADR-0426,
   `@idaria/plugin-api` >= 1.137.0; ein älterer Host ignoriert den Schlüssel).
   Liste **jede** Tabelle, auch die ohne Personendaten (`person: none`); eine
-  Tabelle mit Daten und ohne Eintrag meldet der Kernel dem Operator als
+  Tabelle mit Daten und ohne Eintrag meldet der Kernel dem Administrator als
   „enthält Daten, die dieser Purge nicht erreicht“. Pro Tabelle:
   `person.keys` (`column`, optional `json_path` für einen Wert in jsonb und
   eine `form`: `idaria_user_id`, `account_id`, `channel_identity`,
@@ -348,7 +349,7 @@ ein Feld nur, wenn du die Capability nutzt, die es gated.
   `none`: `write` ändert ein System, `none` berührt keines. Ein Tool ohne
   Eintrag gilt als `unknown`; deklariere also jedes registrierte Tool.
 - **`agent_templates`** — inaktive Agent-Vorlagen, streng gelesen (ein
-  unbekanntes Feld lehnt das Manifest ab). Persona-Achsen: `formality`,
+  unbekanntes Feld lehnt das Manifest ab). Persönlichkeits-Achsen: `formality`,
   `directness`, `warmth`, `humor`, `sarcasm`, `conciseness`, `proactivity`,
   `autonomy`, `risk_tolerance`, `creativity`, `drama`, `philosophy` (0-100),
   dazu optional `template` und `custom_notes` (<= 2000). Siehe
@@ -366,7 +367,7 @@ ein Feld nur, wenn du die Capability nutzt, die es gated.
   sie schreibt, wie jedes andere System. Die eigenen Namespaces des Kernels
   (`turn`, `session`, `fact`, jede Channel-Art, …) und Werte mit Doppelpunkt
   werden gestrichen (idaria ADR-0167). Siehe
-  [Den Knowledge Graph nutzen](./02-capability-plugin-bauen.md#den-knowledge-graph-nutzen).
+  [Den Wissensgraph nutzen](./02-capability-plugin-bauen.md#den-wissensgraph-nutzen).
 - **`permissions.secrets.runtime_write: true`** — erlaubt dem Plugin, Vault-
   Secrets zur Laufzeit zu schreiben (`ctx.secrets.set`), nicht nur
   Install-Zeit-Felder zu lesen.
@@ -375,12 +376,12 @@ ein Feld nur, wenn du die Capability nutzt, die es gated.
   Domain-Events über `ctx.events.emit` zu senden.
 - **`permissions.mcp: true`** (oder `{ servers_hint: [...] }`) — schaltet
   `ctx.mcp` frei, host-gepoolten Zugriff auf MCP-Tool-Server. Nur Server, die
-  der Operator *explizit für dieses Plugin* im Control Center freigegeben hat,
+  der Administrator *explizit für dieses Plugin* im Control Center freigegeben hat,
   lösen auf — kein ambienter Zugriff auf jeden registrierten Server. Calls
   laufen durch den geteilten Connection-Pool des Hosts, das
   Scan-Verdict-Dispatch-Gate und ein Per-Plugin-Call-Audit-Log.
   `servers_hint` ist eine optionale Liste erwarteter Server-Ids, rein
-  informativ für die Grant-UI des Operators — sie gewährt selbst keinen
+  informativ für die Grant-UI des Administrators — sie gewährt selbst keinen
   Zugriff. Mit `if (ctx.mcp)` gaten: ein Hub-Plugin kann auf einem älteren
   Core landen, dem dieser Accessor komplett fehlt.
 - **`permissions.network.web_scanner` / `audit_mode`** — die Web-Scanner-
@@ -401,7 +402,7 @@ ein Feld nur, wenn du die Capability nutzt, die es gated.
   UI-Sprache. `identity.name` bleibt ein schlichter String.
 - **Felder, die der aktuelle Core nicht auswertet** — `lifecycle.hooks`,
   `setup.self_test` und `skills[].shareable` werden akzeptiert, aber heute
-  liest sie nichts. Um Credentials nach der Installation zu prüfen,
+  liest sie nichts. Um Secrets nach der Installation zu prüfen,
   exportiere `verifyConnection` (siehe
   [02](./02-capability-plugin-bauen.md#die-verbindung-prüfen-verifyconnection)),
   der Ersatz für `setup.self_test`.
@@ -409,13 +410,13 @@ ein Feld nur, wenn du die Capability nutzt, die es gated.
   nimmt das Feld noch an und loggt einen Hinweis, wertet es aber nie aus;
   lass es weg. Was mit den Daten deines Plugins passiert: Eine Deinstallation
   löscht seine Secrets und Freigaben und behält seine Daten (die
-  `permissions.sql`-Tabellen samt Ledger, ein Archetyp-Schema, seine
-  Memory-Bäume). Der Operator löscht diese Daten in einem eigenen Schritt mit
+  `permissions.sql`-Tabellen samt Ledger, ein Blueprint-Schema, seine
+  Memory-Bäume). Der Administrator löscht diese Daten in einem eigenen Schritt mit
   Vorschau, wenn das Plugin nicht mehr installiert ist. Tabellen über
   Migrationen anlegen oder in `permissions.sql.tables` deklarieren, sonst
   findet der Löschschritt sie nicht. Was der User-Purge mit den Zeilen einer
   Person tut, steht oben unter `permissions.sql.tables` (ADR 0426). Ein
-  Neuinstall unter derselben ID fragt den Operator vorher, ob er behaltene
+  Neuinstall unter derselben ID fragt den Administrator vorher, ob er behaltene
   Memory-Bäume, Zeilen und Dateien übernimmt oder erst löscht (ADR 0441, ab
   Core 0.313.0); über vorhandene Tabellen fragt die SQL-Freigabe (ADR 0425).
   Für Autor:innen heißt das: Memory-Inhalte einer älteren Version lesen
@@ -423,7 +424,7 @@ ein Feld nur, wenn du die Capability nutzt, die es gated.
   früheren Version laufen.
 - **`privacy_class`** — `default` oder `strict` (strengere PII-Behandlung);
   alles andere fällt auf `default` zurück.
-- **`is_reference_only: true`** — blendet das Plugin aus dem Operator-Store
+- **`is_reference_only: true`** — blendet das Plugin aus dem Store
   aus und markiert es als Builder-Pattern-Quelle. Für echte Plugins weglassen
   (oder `false`).
 - **Setup-Field-Extras** — `options_provider: "<capability_id>"` liefert das
@@ -434,7 +435,7 @@ ein Feld nur, wenn du die Capability nutzt, die es gated.
 
 `setup.guide` ist eine **optionale** lokalisierte Markdown-Anleitung, die
 automatisch auf der Hub-Seite deines Plugins und im idaria-Store neben dem
-Install-Formular gerendert wird. Damit erklärst du, was der Operator **außerhalb**
+Install-Formular gerendert wird. Damit erklärst du, was der Administrator **außerhalb**
 von idaria tun muss — einen Discord-Bot anlegen, eine Azure-AD-App registrieren,
 einen API-Key holen. Sie ist nach Locale gekeyt (`en`, `de`, …); liefere
 mindestens `en` mit. Markdown unterstützt Überschriften, nummerierte Listen,
@@ -487,8 +488,8 @@ gegen seine plugin-api-Version, prüft auf fehlende Host-Peers und registriert
 das Plugin; *Installieren* rendert dann das Setup-Formular und fragt nach den
 Freigaben, die dein Manifest anfordert (öffentliche Pfade, SQL, …).
 
-**Der idaria-Hub** unter [hub.idaria.ai](https://hub.idaria.ai) ist die
-öffentliche Registry. Jeder idaria-Host listet ihn unter *Store → Hub* und
+**Der idaria Hub** unter [hub.idaria.ai](https://hub.idaria.ai) ist die
+öffentliche Plugin-Quelle. Jeder idaria-Host listet ihn unter *Store → Hub* und
 installiert daraus, nachdem er den `sha256` der ZIP geprüft hat. Das
 Veröffentlichen (`POST /api/publish`) braucht das Publish-Token des Hubs, das
 der Hub-Betreiber hält; ohne Token reichst du die ZIP direkt weiter. Die ZIP,
@@ -504,7 +505,7 @@ halten) — und baue neu; der ZIP-Name (`out/<id>-<version>.zip`) ändert sich m
 
 - [ ] `identity.id` == `package.json` `name`; `version`s stimmen überein.
 - [ ] Untergrenze von `compat.core` = exakte `@idaria/plugin-api`-devDependency (der Build prüft das); für eine neuere API beides anheben.
-- [ ] `identity.kind` ist nicht `agent` oder `extension`; keine Persona, kein `prompt_partial`-Skill, keine `AGENT.md`.
+- [ ] `identity.kind` ist nicht `agent` oder `extension`; keine Persönlichkeit, kein `prompt_partial`-Skill, keine `AGENT.md`.
 - [ ] `lifecycle.entry: "dist/plugin.js"`.
 - [ ] Jedes registrierte Tool hat einen passenden `capabilities`-Eintrag mit `side_effects`.
 - [ ] Modelle nur über `ctx.llm`, Netz nur über `ctx.http`.

@@ -1,7 +1,7 @@
 # Example: `@acme/channel-webhook`
 
 A minimal idaria **channel** plugin. It accepts an inbound, HMAC-signed JSON
-webhook, drives an orchestrator turn, and returns the assembled reply. The
+webhook, drives an agent turn, and returns the assembled reply. The
 webhook is registered with `auth: 'custom'` + `body: 'raw'` under a declared
 `permissions.public_paths` entry, because the sender has no idaria session. Use it as the skeleton
 for a real platform adapter (Discord, Slack, Telegram, …).

@@ -1,8 +1,8 @@
 # 02 · Build a capability plugin
 
 A **capability plugin** delivers **tools** (manifest `kind: tool`, or
-`integration` when it connects to a system that needs credentials). It
-declares them (`capabilities`) and implements them in code. The operator
+`integration` when it connects to a system that needs secrets). It
+declares them (`capabilities`) and implements them in code. The administrator
 grants the plugin to an agent in the Agent Builder, and that agent decides
 when to call the tools. The worked example is
 [`examples/tool-plugin`](../../examples/tool-plugin) — `@acme/tool-hello`. It
@@ -15,37 +15,38 @@ A plugin is only the delivery form. Its manifest `identity.kind` is one of:
 
 | Kind | One sentence |
 | --- | --- |
-| `integration` | Access to a system (own credentials or own system), offered as tools and services. |
-| `tool` | A tool or a set of tools with local logic and no credentials of its own. |
+| `integration` | Access to a system (own secrets or own system), offered as tools and services. |
+| `tool` | A tool or a set of tools with local logic and no secrets of its own. |
 | `skill` | A reusable procedure an agent can follow. |
 | `channel` | A surface that routes user messages in and replies out ([03](./03-build-a-channel.md)). |
 | `model` | A model, embeddings or transcription provider; only the kernel's model gateway calls it. |
-| `archetype` | A kind of agent (how an agent behaves), selectable in the Agent Builder. |
-| `system-module` | Infrastructure of idaria itself. |
+| `archetype` | A blueprint: a kind of agent (how an agent behaves), selectable in the Agent Builder. |
+| `system-module` | A system function: infrastructure of idaria itself. |
 | `agent-template` | Only templates (see below), no tools. |
 
-`agent` and `extension` are **retired** (`provider` and `ui` are retired names, too). A former `extension` is a `system-module`, or a `model` plugin
-when it is an LLM provider. A former `agent` plugin becomes a `tool` or
-`integration` plugin plus an agent template. The kernel rejects an upload that
-still uses a retired kind.
+`agent` and `extension` are **gone** (`provider` and `ui` are retired names, too). What used to be an `extension` declares `system-module`, or `model`
+when it is a model provider. A former `agent` plugin becomes a `tool` or
+`integration` plugin plus an agent template. The kernel refuses a package that
+still declares a removed kind, on upload and on install, and does not run one
+that is already installed.
 
-**The boundary.** A plugin has no persona and no model loop of its own. The
+**The boundary.** A plugin has no personality and no model loop of its own. The
 kernel refuses a manifest with `persona`, `speaker`, `personality` or
 `system_prompt`, a `skills` entry of `kind: prompt_partial`, or an `AGENT.md`
 (`AGENT.md` is allowed only for kind `agent-template`). There is no
 `ctx.subAgent` and no toolkit object returned from `activate`. A plugin has no
-conversation memory either; technical state of its own is fine.
+chat memory either; technical state of its own is fine.
 
-What used to be persona text goes to two places:
+What used to be personality text goes to two places:
 
 - **Tool knowledge** (what a tool does, when to use it, what it cannot do)
   goes into the tool `description` and `playbook.when_to_use`.
-- **The role** (who the agent is, how it works) goes into an **agent template**.
+- **The job** (who the agent is, how it works) goes into an **agent template**.
 
 ## Agent templates
 
 `agent_templates` is a flat block of inactive presets in `manifest.yaml`. An
-operator turns one into an agent in the Agent Builder and grants the plugin
+administrator turns one into an agent in the Agent Builder and grants the plugin
 there. Installing the plugin creates no agent and grants nothing. Ship one
 template per language:
 
@@ -56,7 +57,7 @@ agent_templates:
     name: "Greeter"               # <= 120
     short_description: "…"        # <= 80
     long_description: "…"         # <= 4000
-    instructions: |               # <= 20000: role and way of working
+    instructions: |               # <= 20000: job and way of working
       You are a warm, concise greeter. …
     language: "en"                # BCP 47
     verbosity: "brief"            # tldr | brief | standard | detailed | max (optional)
@@ -66,7 +67,7 @@ agent_templates:
 ```
 
 The block is read **strictly**: an unknown field gets the whole manifest
-rejected. Allowed persona axes: `formality`, `directness`, `warmth`, `humor`,
+rejected. Allowed personality axes: `formality`, `directness`, `warmth`, `humor`,
 `sarcasm`, `conciseness`, `proactivity`, `autonomy`, `risk_tolerance`,
 `creativity`, `drama`, `philosophy`; plus optional `template` and
 `custom_notes` (<= 2000).
@@ -179,7 +180,7 @@ anyway you can `import { ToolRefusalError } from '@idaria/plugin-api'`.
 
 ## Reading configuration & secrets
 
-Manifest `setup.fields` become operator-filled inputs at install time:
+Manifest `setup.fields` become administrator-filled inputs at install time:
 
 ```ts
 const greeting = ctx.config.get<string>('greeting') ?? 'Hello';   // plain field
@@ -192,17 +193,17 @@ collect it. Both accessors also resolve along the `depends_on` chain: a plugin
 that depends on an integration reads that integration's secrets by key,
 without naming it. So declare a field yourself only when no parent has it.
 
-> **Tell the operator how to obtain those values.** For anything they must set
+> **Tell the administrator how to obtain those values.** For anything they must set
 > up *outside* idaria (create an API key, register an app), add a localized
 > `setup.guide` to the manifest — it renders next to these fields on the Hub
 > page and in the store. See [Manifest & packaging](./04-manifest-and-packaging.md).
 
 ## Checking the connection: `verifyConnection`
 
-Do **not** check credentials inside `activate`: an activation must not fail
+Do **not** check secrets inside `activate`: an activation must not fail
 because the target system is down. Export an optional `verifyConnection`
 next to `activate` instead (plugin-api 1.35.0+). The host calls it after every
-successful activation and when the operator clicks *re-check*, with a 5 s
+successful activation and when the administrator clicks *re-check*, with a 5 s
 budget, and it can never fail the activation:
 
 ```ts
@@ -222,7 +223,7 @@ export async function verifyConnection(ctx: PluginContext): Promise<PluginConnec
     if (cause) return { status: 'rejected', cause, title: 'Not connected', detail: 'The API key was refused.' };
     return res.ok ? { status: 'connected', title: 'Connected' } : { status: 'inconclusive' };
   } catch {
-    return { status: 'inconclusive' };   // timeout, DNS, outage: keep the operator's status
+    return { status: 'inconclusive' };   // timeout, DNS, outage: keep the administrator's status
   }
 }
 ```
@@ -348,7 +349,7 @@ entity system: the manifest loader drops them from `entity_systems`. The
 graph provider is resolved on each call; with no `knowledgeGraph` provider
 installed, a call throws `KgServiceUnavailableError`.
 
-"Inside a turn" means while the kernel runs a conversation turn, for example
+"Inside a turn" means while the kernel runs a chat turn, for example
 your tool handler called by the agent. `activate()`, jobs, routes,
 webhooks and a tool called through the public MCP endpoint run outside a
 turn, so a turn read there throws:
@@ -399,10 +400,10 @@ get that. Every other plugin gets a bounded form:
 
 | Methods | Behaviour |
 | --- | --- |
-| `findEntities` | Works inside and outside a turn. In a turn bound to a conversation it keeps master data no turn captured, plus entities captured by a turn the boundary admits. |
+| `findEntities` | Works inside and outside a turn. In a turn bound to a chat it keeps master data no turn captured, plus entities captured by a turn the boundary admits. |
 | `ingestEntities`, `ingestFacts`, `stats` | As on `ctx.knowledgeGraph`, with the same `entity_systems` check. |
 | `searchTurns`, `findEntityCapturedTurns`, `searchTurnsByEmbedding`, `getNeighbors`, `getSession` | Only inside a turn, within its boundary; outside a turn `no-boundary`. |
-| Plan methods (`getPlan`, `ingestPlan`, …) | Only inside a turn and only for the turn's own conversation. A plan elsewhere reads as missing; a write there throws `out-of-scope`. |
+| Plan methods (`getPlan`, `ingestPlan`, …) | Only inside a turn and only for the turn's own chat. A plan elsewhere reads as missing; a write there throws `out-of-scope`. |
 | Everything that reads or changes data across users or agents (turn ingest, session listing, curated memory, purges, topics, review queues, datasets) | Throws `kernel-only`. |
 
 Methods a provider has beyond the contract are not on the bounded object.
@@ -418,7 +419,7 @@ and `reason`:
 | --- | --- | --- |
 | `no-boundary` | A turn, session, neighbour, plan or process read, or a plan or process write, outside a turn (or before the turn's boundary is set). | Make the read from a tool handler during a turn; do not read turns in `activate()`, jobs, routes or webhooks. |
 | `kernel-only` | The method works across users or agents. Only kernel modules call it. | Do not call it from a plugin. |
-| `out-of-scope` | A plan write outside the turn's own conversation, or a process written into another agent's scope. (A plan read there returns nothing instead.) | Stay in the current conversation. |
+| `out-of-scope` | A plan write outside the turn's own chat, or a process written into another agent's scope. (A plan read there returns nothing instead.) | Stay in the current chat. |
 
 ### `memoryStore@1` does not reach private memory
 
@@ -442,7 +443,7 @@ check the body parser and your router.
 
 | Mode | Who gets in |
 | --- | --- |
-| `'session'` | Requests with a valid idaria operator session. On **every** prefix, `/p/…` included: no prefix is exempt. |
+| `'session'` | Requests with a valid idaria administrator session. On **every** prefix, `/p/…` included: no prefix is exempt. |
 | `'public'` | Everyone. Only for content that is safe to show to anyone, such as a data-free page shell. |
 | `'custom'` | Everyone, and your router promises to authenticate each request itself (webhook HMAC, OAuth `state`, signed links). |
 | `'teams-sso'` | Requests with a valid Microsoft Teams SSO token, verified by the host (plugin-api 1.51.0+). See below. |
@@ -456,12 +457,12 @@ check the body parser and your router.
    check runs in one direction: a declaration of `/api/plugins/acme/hooks`
    allows `register('/api/plugins/acme/hooks', …)` but not
    `register('/api/plugins/acme', …)`.
-2. The operator grants that path, in the install dialog or later on the
+2. The administrator grants that path, in the install dialog or later on the
    plugin's store page. Until then the host does not serve it at all, and the
    grant ends when the plugin is deactivated.
 
 There is no "no auth" mode you can pick on your own: you ask for a prefix, the
-operator consents.
+administrator consents.
 
 **`body`** (default `'json'`): `'json'` is parsed JSON (10 MB); `'raw'` hands
 the untouched bytes as a `Buffer` on `req.body` and `req.rawBody` (512 KB
@@ -479,7 +480,7 @@ ctx.uiRoutes.register({ routeId: 'greetings', path: '/greetings', title: 'Greeti
 Mount pages under `/p/<your id without the @scope/>`. `ctx.uiRoutes.register`
 publishes the page to the catalogue that channel-teams' Hub cards and tab
 configuration read; `path` is relative to that `/p/<slug>` mount. For an entry
-in the operator web UI's navigation, use `ctx.uiRoutes.registerNav({ navId,
+in the administrator web UI's navigation, use `ctx.uiRoutes.registerNav({ navId,
 label: { en, de }, href })` (or `pluginUi: true` for a bundled UI).
 
 ### The same page as a Teams tab
@@ -491,7 +492,7 @@ the example implements ([`src/teamsTab.ts`](../../examples/tool-plugin/src/teams
 
 | Prefix | `auth` | Serves |
 | --- | --- | --- |
-| `/p/<slug><path>` | `'session'` | the page, for operators in a browser |
+| `/p/<slug><path>` | `'session'` | the page, for administrators in a browser |
 | `/p/<slug>/teams<path>` | `'public'` | a **data-free** shell: title and a status line |
 | `/p/<slug>/teams/_data<path>` | `'teams-sso'` | the page, only with a valid Teams token |
 
@@ -558,7 +559,7 @@ permissions:
   are refused), and its lifetime. Every failure is the same
   `401 {"code":"auth.teams_sso_required"}`. An idaria session cookie does
   **not** open a `'teams-sso'` route. Without an access scope every member of
-  the bot's tenant can open the tab; granting the path is the operator's
+  the bot's tenant can open the tab; granting the path is the administrator's
   consent to that reach. To narrow it, give the data route an access scope
   (see [Access scopes](#access-scopes-who-may-see-a-page-or-a-tools-data)),
   never a list of `oid`s in your handler.
@@ -581,14 +582,14 @@ exactly that; see [03 · Build a channel](./03-build-a-channel.md#inbound-the-we
 
 Some data is for part of the organisation only: personnel data, contents of
 a discussion, figures of one department. A plugin does not keep lists of
-people for that. It **names what needs protecting**, the operator **binds
+people for that. It **names what needs protecting**, the administrator **binds
 it to people and groups**, and the kernel **checks it** (ADR 0424, plugin-api
 1.135.0, idaria core v0.302.0 or newer).
 
 **1. Declare the scope** in `permissions.access_scopes`: an `id` (lower-case
 dotted segments, at most 64 characters), a `label` and a `reason`, each a
 locale map or a bare string read as English; at most 16 entries. The
-operator decides on the `reason`, so say what a holder gets to see.
+administrator decides on the `reason`, so say what a holder gets to see.
 
 ```yaml
 permissions:
@@ -642,15 +643,15 @@ if (ctx.accessScopes) {
   started, the run's originator must hold it: the creator of a routine or
   trigger, whoever published the workflow version that runs, the owner of an
   API key. A run that a person's channel message set off is checked against
-  the readers of that conversation instead. The result keeps the scope as a
+  the readers of that chat instead. The result keeps the scope as a
   label: later answers built on it are checked against their own readers, and
   in the same turn a call out of the kernel passes only into a tool registered
-  with the same scope or into a system whose readership the operator declared
+  with the same scope or into a system whose readership the administrator declared
   and which holds the scope (fetch other data first). A tool that serves several scopes asks
   `ctx.accessScopes.turnAudienceHolds(id)` per call. A scoped tool sends
   nothing to people by its own means; sending goes through the kernel's send
   services.
-- **Who holds a scope** is the operator's choice on the plugin page
+- **Who holds a scope** is the administrator's choice on the plugin page
   (**Access**): people by e-mail address or directory entry, and **groups**
   (the Conductor groups, managed under Workflows › Groups; "group" is the
   product term, the code says `role:<key>`). Administrators hold every scope.
@@ -679,7 +680,7 @@ cancel future ticks.
 
 A capability plugin ships no `skills` of `kind: prompt_partial` and no
 `AGENT.md`; the kernel rejects both. Put tool knowledge into the tool
-descriptions and `playbook.when_to_use`, and the role into
+descriptions and `playbook.when_to_use`, and the job into
 [`agent_templates`](#agent-templates).
 
 ## Build & install

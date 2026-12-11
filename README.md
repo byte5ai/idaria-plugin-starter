@@ -23,7 +23,7 @@ ship it.
 idaria is an agentic OS: every capability, channel and model is a **plugin**
 the host loads, configures and sandboxes at runtime. A plugin is only the
 delivery form; agents are built in the Agent Builder and receive the tools of
-the plugins an operator grants them. This repository is a ready-to-fork
+the plugins an administrator grants them. This repository is a ready-to-fork
 template with two working examples and a build script that turns your code into
 the ZIP the idaria admin UI accepts.
 
@@ -35,17 +35,18 @@ A plugin's manifest `identity.kind` is one of:
 
 | Kind | What it is | Example |
 | --- | --- | --- |
-| `integration` | Access to a system with its own credentials, offered as tools and services. | same shape as the tool example |
+| `integration` | Access to a system with its own secrets, offered as tools and services. | same shape as the tool example |
 | `tool` | Tools with local logic, optionally with its own pages (browser and Teams tab), plus `agent_templates`. | [`examples/tool-plugin`](./examples/tool-plugin) |
 | `skill` | A reusable procedure an agent can follow. | |
 | `channel` | A surface (Discord, Slack, a webhook…) that routes user messages in and replies back out. | [`examples/channel`](./examples/channel) |
 | `model` | A model, embeddings or transcription provider; only the kernel's model gateway calls it. | |
-| `archetype` | A kind of agent, selectable in the Agent Builder. | |
-| `system-module` | Infrastructure of idaria itself. | |
+| `archetype` | A blueprint: a kind of agent, selectable in the Agent Builder. | |
+| `system-module` | A system function: infrastructure of idaria itself. | |
 | `agent-template` | Only agent templates, no tools. | |
 
-`agent` and `extension` are **retired** kinds (an old `extension` is a
-`system-module`, or a `model` plugin for an LLM provider).
+`agent` and `extension` are no kinds any more: the kernel refuses a package
+that declares one (what used to be an `extension` declares `system-module`,
+or `model` for a model provider).
 
 All plugins share one contract: export an `async activate(...)` that returns a
 handle with `close()`. The difference is what they declare in `manifest.yaml`
@@ -55,11 +56,11 @@ and which `ctx` accessors they use.
 
 The kernel rejects a plugin at upload that breaks them:
 
-- **No persona.** No `persona`/`speaker`/`personality`/`system_prompt` in the
+- **No personality.** No `persona`/`speaker`/`personality`/`system_prompt` in the
   manifest, no `skills` of `kind: prompt_partial`, no `AGENT.md` (except for
-  kind `agent-template`). A plugin has no model loop of its own. The role a
+  kind `agent-template`). A plugin has no model loop of its own. The job a
   plugin used to carry ships as **`agent_templates`** (inactive presets, one
-  per language) that an operator turns into an agent.
+  per language) that an administrator turns into an agent.
 - **Tools declare `side_effects`.** Every tool registered with
   `ctx.tools.register` has a `capabilities` entry with `side_effects: read |
   write | none`; without one it counts as `unknown`. `activate` returns
@@ -99,7 +100,7 @@ npm run build
 Then open the idaria **admin UI → Store → Upload** and drop the ZIP in.
 
 > ℹ️ Two ways to ship a plugin. Upload the ZIP in the admin UI, or publish it to
-> the **idaria hub** at [hub.idaria.ai](https://hub.idaria.ai) and install it
+> the **idaria Hub** at [hub.idaria.ai](https://hub.idaria.ai) and install it
 > from there on any host. The ZIP you build here is exactly what both accept.
 
 ---
