@@ -4,15 +4,15 @@ schema_version: "1"
 # @acme/tool-hello — a minimal example idaria capability plugin (kind `tool`).
 # Rename every "@acme/tool-hello" / "Your Name" placeholder before publishing.
 #
-# A capability plugin delivers TOOLS. It has no persona, no system prompt and
-# no model loop of its own; the operator grants its tools to an agent in the
-# Agent Builder. The role a plugin used to carry ships as `agent_templates`
+# A capability plugin delivers TOOLS. It has no personality, no system prompt and
+# no model loop of its own; the administrator grants its tools to an agent in the
+# Agent Builder. The job a plugin used to carry ships as `agent_templates`
 # (inactive presets) at the bottom of this file.
 # ===========================================================================
 
 identity:
   id: "@acme/tool-hello"             # MUST equal package.json "name"
-  kind: "tool"                       # integration | tool | skill | channel | model | archetype | system-module | agent-template
+  kind: "tool"                       # integration | tool | skill | channel | model | blueprint | system-function | agent-template
   domain: "hello"
   name: "Hello Tools"
   version: "0.1.0"                   # MUST equal package.json "version"
@@ -32,11 +32,9 @@ identity:
 # uploaded and when it is installed; outside the range the host refuses the
 # package. The lower bound MUST equal the exact @idaria/plugin-api version in
 # package.json devDependencies; `npm run build` fails otherwise (ADR 0405).
-# To use a newer API, raise both together. (The kinds `tool` etc. and
-# `agent_templates` need at least 1.78.0, `auth: 'teams-sso'` 1.51.0, access
-# scopes at routes and tools with `ctx.accessScopes` 1.135.0.)
+# To use a newer API, raise both together.
 compat:
-  core: ">=1.135.0 <2.0"
+  core: ">=2.0.0 <3.0"
   node: ">=20"
 
 # Other plugins this plugin needs activated first (e.g. the integration whose
@@ -46,13 +44,13 @@ depends_on: []
 lifecycle:
   entry: "dist/plugin.js"            # the module that exports activate(ctx)
 
-# Operator-filled install form. `type: secret` fields go to the vault and are
+# Administrator-filled install form. `type: secret` fields go to the vault and are
 # read via ctx.secrets; everything else is read via ctx.config.
 setup:
   # `guide` (OPTIONAL) is a localized markdown installation guide for your
   # plugin's third-party system. Keys are locales (`en`, `de`, …). It renders
-  # automatically on the Hub plugin page and in the idaria store, next to the
-  # install form. Use it to explain steps the operator must do OUTSIDE idaria
+  # automatically on the plugin's idaria Hub page and in the idaria store, next to the
+  # install form. Use it to explain steps the administrator must do OUTSIDE idaria
   # (create an account, register an app, get an API key, …). Ship at least
   # `en`; add `de` (and others) when you can. Delete it if there is no external
   # setup.
@@ -157,13 +155,13 @@ playbook:
 
 # Least-privilege by default — this example needs nothing external.
 permissions:
-  # The Teams-tab surface (see src/teamsTab.ts). The operator grants it after
+  # The Teams-tab surface (see src/teamsTab.ts). The administrator grants it after
   # install; until then Teams tabs are not served. The browser page under
   # /p/tool-hello stays behind the idaria session and needs no entry here.
   public_paths:
     - "/p/tool-hello/teams"
   # Access scopes (ADR 0424): what needs protecting, named by the plugin.
-  # The operator binds each scope to people and groups on the plugin page;
+  # The administrator binds each scope to people and groups on the plugin page;
   # administrators hold every scope. src/plugin.ts registers the routes with
   # `{ scope }` and the tool with `{ accessScope }`. Never name people here.
   access_scopes:
@@ -182,21 +180,21 @@ permissions:
   filesystem:
     scratch: false
 
-# Inactive presets (spec 2042 §5.10): the role a capability plugin used to
-# carry as persona. An operator turns a template into an agent in the Agent
+# Inactive presets (spec 2042 §5.10): the job a capability plugin used to
+# carry as personality. An administrator turns a template into an agent in the Agent
 # Builder and grants this plugin there; installing the plugin creates no agent
 # and grants nothing. One template per language. The block is read strictly:
 # an unknown field gets the whole manifest rejected.
 agent_templates:
   - id: "greeter"                    # ^[a-z][a-z0-9-]{0,62}$, unique in the package
-    archetype: "standard"            # optional
+    blueprint: "standard"            # optional
     name: "Greeter"                  # <= 120
     short_description: "Greets people warmly and reports how many greetings were served."   # <= 80
     long_description: >-             # <= 4000
       Welcomes people by name with the hello tools and answers questions about
       how many greetings were served. A starting point to copy for your own
-      role.
-    instructions: |                  # <= 20000: role and way of working
+      agent's job.
+    instructions: |                  # <= 20000: job and way of working
       You are a warm, concise greeter.
 
       When someone asks you to greet a person, call `hello_say` with the name
@@ -207,21 +205,21 @@ agent_templates:
       Keep replies to a single friendly sentence.
     language: "en"                   # BCP 47
     verbosity: "brief"               # tldr | brief | standard | detailed | max (optional)
-    persona:                         # optional: Agent Builder axes, 0-100
+    personality:                         # optional: Agent Builder axes, 0-100
       axes:
         warmth: 70
         conciseness: 80
-    capabilities:                    # suggestions only; the operator grants
+    capabilities:                    # suggestions only; the administrator grants
       - "@acme/tool-hello"
 
   - id: "greeter-de"
-    archetype: "standard"
+    blueprint: "standard"
     name: "Begrüßer"
     short_description: "Begrüßt Menschen herzlich und nennt, wie viele Begrüßungen es gab."
     long_description: >-
       Begrüßt Menschen mit den Hello-Tools namentlich und beantwortet Fragen
       dazu, wie viele Begrüßungen es gab. Ein Ausgangspunkt zum Kopieren für
-      die eigene Rolle.
+      die eigene Aufgabe.
     instructions: |
       Du bist ein herzlicher, knapper Begrüßer.
 
@@ -233,7 +231,7 @@ agent_templates:
       Antworte in einem einzigen freundlichen Satz.
     language: "de"
     verbosity: "brief"
-    persona:
+    personality:
       axes:
         warmth: 70
         conciseness: 80

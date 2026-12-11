@@ -11,8 +11,8 @@ schema_version: "1"            # required
 identity:
   id: "@you/your-plugin"       # required; reverse-DNS, == package.json "name"
   kind: "tool"                 # integration | tool | skill | channel | model |
-                               # archetype | system-module | agent-template
-                               # ("agent" and "extension" are retired)
+                               # blueprint | system-function | agent-template
+                               # ("agent" and "extension" are refused)
   domain: "your-domain"        # short routing/grouping key
   name: "Your Plugin"          # display name
   version: "0.1.0"             # required; semver, == package.json "version"
@@ -27,10 +27,10 @@ identity:
   categories: ["examples"]     # optional store facets
 
 compat:
-  core: ">=1.120.0 <2.0"       # range of the HOST's @idaria/plugin-api version;
-                               # checked at upload and install (default ">=1.0 <2.0").
+  core: ">=2.0.0 <3.0"       # range of the HOST's @idaria/plugin-api version;
+                               # checked at upload and install (default ">=2.0 <3.0").
                                # Lower bound = exact @idaria/plugin-api devDependency
-                               # (npm run build checks it); npm starts at 1.120.0
+                               # (npm run build checks it)
   node: ">=20"                 # optional
 
 depends_on: []                 # plugin ids that must be installed first; their
@@ -57,7 +57,7 @@ setup:
       ## Create the bot / get the API key, step by step …
     de: |                      # ship at least `en`; add `de` and others if you can
       ## Bot anlegen / API-Key besorgen, Schritt für Schritt …
-  fields:                      # operator-filled install form
+  fields:                      # administrator-filled install form
     - key: "api_key"
       type: "secret"           # string | url | secret | oauth | enum | boolean | integer | host_list
       label: { en: "API key", de: "API-Key" }      # locale maps, like description
@@ -72,7 +72,7 @@ setup:
 permissions:                   # least-privilege; omitted = denied
   memory:
     reads: []                            # namespace globs; technical state only, a plugin
-    writes: []                           # has no conversation memory
+    writes: []                           # has no chat memory
     trees: []                            # own top-level /memories trees for memoryStore@1,
                                          # e.g. ["pairings"]; the first plugin to use a
                                          # tree owns it. core and _* are read-only, private
@@ -93,11 +93,11 @@ permissions:                   # least-privilege; omitted = denied
     audit_mode: "single-host"            # single-host | allowlist | public-web
   public_paths: []                       # prefixes served WITHOUT an idaria session
                                          # (auth 'public' | 'custom' | 'teams-sso');
-                                         # operator must grant each one
+                                         # administrator must grant each one
   access_scopes: []                      # { id, label, reason }: what needs protecting;
-                                         # the operator binds each to people and groups
+                                         # the administrator binds each to people and groups
   sql:                                   # plugin-owned Postgres tables → ctx.sql,
-    ledger: "plg_you_your_plugin_migrations" # after an operator grant
+    ledger: "plg_you_your_plugin_migrations" # after an administrator grant
     migrations: "migrations"
   filesystem: { scratch: false }         # true → ctx.scratch dir
   secrets: { runtime_write: false }      # true → ctx.secrets may write at runtime
@@ -126,7 +126,7 @@ playbook:                      # natural-language guidance: when to use the tool
   example_prompts: ["…"]
   not_for: ["…"]
 
-agent_templates:               # inactive presets for the Agent Builder (the role
+agent_templates:               # inactive presets for the Agent Builder (the job
   - id: "greeter"              #   a plugin must not carry itself); one per language
     name: "Greeter"
     short_description: "…"     # <= 80
@@ -134,8 +134,8 @@ agent_templates:               # inactive presets for the Agent Builder (the rol
     instructions: "…"          # <= 20000
     language: "en"             # BCP 47
     capabilities: ["@you/your-plugin"]   # suggestions only
-    # optional: archetype, verbosity (tldr|brief|standard|detailed|max),
-    #           persona: { axes: { warmth: 60 } }  — strict: unknown fields reject
+    # optional: blueprint, verbosity (tldr|brief|standard|detailed|max),
+    #           personality: { axes: { warmth: 60 } }  — strict: unknown fields reject
 
 jobs:                          # scheduled background jobs; needs the host
   - name: "weekly-digest"      #   scheduler. Also guards ctx.jobs.register.
@@ -175,25 +175,26 @@ channel:
 
 | Kind | One sentence |
 | --- | --- |
-| `integration` | Access to a system with its own credentials, offered as tools and services. |
-| `tool` | Tools with local logic and no credentials of their own. |
+| `integration` | Access to a system with its own secrets, offered as tools and services. |
+| `tool` | Tools with local logic and no secrets of their own. |
 | `skill` | A reusable procedure an agent can follow. |
 | `channel` | A surface that routes user messages in and replies out. |
 | `model` | A model, embeddings or transcription provider; only the kernel's model gateway calls it. |
-| `archetype` | A kind of agent, selectable in the Agent Builder. |
-| `system-module` | Infrastructure of idaria itself. |
+| `blueprint` | A blueprint: a kind of agent, selectable in the Agent Builder. |
+| `system-function` | A system function: infrastructure of idaria itself. |
 | `agent-template` | Only agent templates, no tools. |
 
-`agent` and `extension` are retired. A former `extension` is a `system-module`
-(or a `model` plugin when it is an LLM provider); a former `agent` plugin is a
-`tool` or `integration` plugin plus an agent template.
+`agent` and `extension` are gone: the kernel refuses a package that declares
+one. What used to be an `extension` declares `system-function` (or `model` when
+it is a model provider); a former `agent` plugin is a `tool` or `integration`
+plugin plus an agent template.
 
 ### The boundary (the kernel rejects it at upload)
 
 - No `persona`, `speaker`, `personality` or `system_prompt` in the manifest.
 - No `skills` entry of `kind: prompt_partial`.
 - No `AGENT.md` (except for kind `agent-template`).
-- No own model loop and no persona: a plugin delivers tools, the agent speaks.
+- No own model loop and no personality: a plugin delivers tools, the agent speaks.
 - Models only through `ctx.llm`. No `anthropicClient@1`, `llm@1` or
   `llmProviderPool` in `requires`, no own Anthropic/OpenAI client, no direct
   `fetch` to a model provider host. `embeddingClient@1` and `transcription@1`
@@ -215,7 +216,7 @@ field only when you use the capability it gates.
   build` fails otherwise (ADR 0405). To use an API added later (each addition
   is listed in the package's `CHANGELOG.md`), raise both together, see
   [01](./01-getting-started.md#which-idaria-version-you-build-against). Keep
-  `<2.0`. Without `compat` the host assumes `">=1.0 <2.0"`, but the build
+  `<3.0`. Without `compat` the host assumes `">=2.0 <3.0"`, but the build
   check needs the lower bound spelled out.
 - **`depends_on`** — concrete plugin ids. Installing is refused until they are
   installed, and your `ctx.secrets` / `ctx.config` resolve through their
@@ -234,19 +235,19 @@ field only when you use the capability it gates.
   prefix must lie **beneath** an entry, or `register()` throws. Each entry is
   a plain path of at least two segments (no wildcards, no percent-encoding, at
   most 16 entries), under `/api/plugins/` or under a prefix the plugin
-  registers a router at, never under a core route. The operator grants each
+  registers a router at, never under a core route. The administrator grants each
   entry in the install dialog or on the store page; ungranted, it is not
   served. See [Pages and Teams tabs](./02-build-a-capability-plugin.md#pages-and-teams-tabs).
 - **`permissions.access_scopes`** — data only some people may see (ADR 0424,
-  plugin-api 1.135.0): a list of `{ id, label, reason }`, at most 16. The
+  ): a list of `{ id, label, reason }`, at most 16. The
   plugin registers routes with `{ scope }` and tools with `{ accessScope }`;
-  the operator binds each scope to people and groups on the plugin page;
+  the administrator binds each scope to people and groups on the plugin page;
   administrators hold every scope. See
   [Access scopes](./02-build-a-capability-plugin.md#access-scopes-who-may-see-a-page-or-a-tools-data).
 - **`permissions.sql`** — `{ ledger, migrations?, handoff? }`: plugin-owned
   tables. The ledger name must start with `plg_` plus your sanitized plugin
   id. After the
-  operator grants it, the host runs the migrations directory before
+  administrator grants it, the host runs the migrations directory before
   `activate()` and provides `ctx.sql`.
   If the plugin also resolves the shared `graphPool`, each statement may
   name only its own tables: a statement naming a kernel table, a `$$` body,
@@ -257,10 +258,9 @@ field only when you use the capability it gates.
   it; another plugin gets `MemoryPathError`. Every plugin reads `core` and
   the `_*` trees and changes neither (idaria ADR-0256).
 - **`permissions.sql.tables`** — the tables you own and what a user purge does
-  with a person's rows in them (idaria ADR-0426, `@idaria/plugin-api` >= 1.137.0;
-  an older host ignores the key). List **every** table, also those without
+  with a person's rows in them (idaria ADR-0426). List **every** table, also those without
   person data (`person: none`); a table with data and no entry is reported
-  to the operator as "holds data this purge cannot reach". Per table:
+  to the administrator as "holds data this purge cannot reach". Per table:
   `person.keys` (`column`, optional `json_path` for a value inside jsonb, and a
   `form`: `idaria_user_id`, `account_id`, `channel_identity`, `channel_user_id`,
   `aad_object_id`, `principal`, `routing_principal`, `email`) and an `action`:
@@ -319,9 +319,7 @@ field only when you use the capability it gates.
   });
   ```
 
-  `parseSqlTablesDeclaration` ships with `@idaria/plugin-api` 1.137.0, which is
-  not on npm until the idaria core release that contains ADR-0426 is
-  published; raise the devDependency (and `compat.core`) then.
+  `parseSqlTablesDeclaration` is an export of `@idaria/plugin-api`.
 - **`permissions.memory.person_paths`** — per-person files or folders in your
   own memory trees that a user purge deletes, e.g.
   `["pairings/{channel_user_id}.json"]`. A template starts with one of your
@@ -337,7 +335,7 @@ field only when you use the capability it gates.
   `write` changes a system, `none` touches no system. A tool without an entry
   counts as `unknown`, so declare every registered tool.
 - **`agent_templates`** — inactive agent presets, read strictly (an unknown
-  field rejects the manifest). Persona axes: `formality`, `directness`,
+  field rejects the manifest). Personality axes: `formality`, `directness`,
   `warmth`, `humor`, `sarcasm`, `conciseness`, `proactivity`, `autonomy`,
   `risk_tolerance`, `creativity`, `drama`, `philosophy` (0-100), plus optional
   `template` and `custom_notes` (<= 2000). See
@@ -361,13 +359,13 @@ field only when you use the capability it gates.
 - **`permissions.events.emit: true`** — lets the plugin emit declared domain
   events via `ctx.events.emit`.
 - **`permissions.mcp: true`** (or `{ servers_hint: [...] }`) — unlocks
-  `ctx.mcp`, host-pooled access to MCP tool servers. Only servers the operator
+  `ctx.mcp`, host-pooled access to MCP tool servers. Only servers the administrator
   has *explicitly granted to this plugin* in the Control Center resolve —
   there is no ambient access to every registered server. Calls route through
   the host's shared connection pool, the scan-verdict dispatch guard, and a
   per-plugin call audit log. `servers_hint` is an optional list of server ids
-  the plugin expects, purely informational for the operator's grant UI — it
-  does not itself grant access. Guard with `if (ctx.mcp)`: a Hub plugin may
+  the plugin expects, purely informational for the administrator's grant UI — it
+  does not itself grant access. Guard with `if (ctx.mcp)`: a plugin from the idaria Hub may
   land on an older core that lacks this accessor entirely.
 - **`permissions.network.web_scanner` / `audit_mode`** — opt into the web-scanner
   surface; `audit_mode` is `single-host | allowlist | public-web`.
@@ -386,26 +384,26 @@ field only when you use the capability it gates.
   plain string.
 - **Fields the current core does not act on** — `lifecycle.hooks`,
   `setup.self_test` and `skills[].shareable` are accepted but nothing reads
-  them today. To check credentials after install, export `verifyConnection`
+  them today. To check secrets after install, export `verifyConnection`
   (see [02](./02-build-a-capability-plugin.md#checking-the-connection-verifyconnection)),
   the replacement for `setup.self_test`.
 - **`lifecycle.uninstall_policy` is deprecated** (idaria ADR 0425). The host
   still accepts it and logs a notice, but never evaluates it; leave it out.
   What happens to your plugin's data: an uninstall deletes its secrets and
   grants and keeps its data (the `permissions.sql` tables with their ledger,
-  an archetype schema, its memory trees). The operator deletes that data in a
+  a blueprint schema, its memory trees). The administrator deletes that data in a
   separate, previewed step for an uninstalled plugin. Create tables through
   migrations or declare them in `permissions.sql.tables`, otherwise the
   delete step does not find them. What the user purge does with a person's
   rows is described under `permissions.sql.tables` above (ADR 0426).
-  A reinstall under the same ID first asks the operator whether to adopt the
+  A reinstall under the same ID first asks the administrator whether to adopt the
   kept memory trees, rows and files or to delete them first (ADR 0441, core
   0.313.0 and later); over existing tables the SQL grant asks (ADR 0425).
   For authors: be able to read memory content written by an older version.
   Also write migrations that work on tables an earlier version left behind.
 - **`privacy_class`** — `default` or `strict` (stricter PII handling); anything
   else falls back to `default`.
-- **`is_reference_only: true`** — hides the plugin from the operator store and
+- **`is_reference_only: true`** — hides the plugin from the store and
   marks it a Builder pattern source. Omit (or `false`) for real plugins.
 - **Setup-field extras** — `options_provider: "<capability_id>"` supplies a
   field's enum dynamically post-install; `multi: true` allows multiple selected
@@ -414,8 +412,8 @@ field only when you use the capability it gates.
 ### `setup.guide` — third-party setup instructions
 
 `setup.guide` is an **optional** localized markdown guide that renders
-automatically on your plugin's Hub page and in the idaria store, next to the
-install form. Use it to explain what the operator must do **outside** idaria —
+automatically on your plugin's idaria Hub page and in the idaria store, next to the
+install form. Use it to explain what the administrator must do **outside** idaria —
 create a Discord bot, register an Azure AD app, get an API key. It is keyed by
 locale (`en`, `de`, …); ship at least `en`. Markdown supports headings, ordered
 lists, links and code. It is display-only (never executed) and is copied
@@ -453,23 +451,23 @@ Rules:
 
 Before it bundles, the build checks the SDK floor: the exact
 `@idaria/plugin-api` devDependency must equal the lower bound of
-`compat.core`. A version range (`^1.120.0`) as devDependency, a `compat.core`
+`compat.core`. A version range (`^2.0.0`) as devDependency, a `compat.core`
 without a leading `>=x.y.z`, or two different versions stop the build with an
 error that names both.
 
 ## Uploading
 
-In the idaria admin UI, go to *Store*, open the local tab and drop the ZIP
+In idaria Admin, go to *Store*, open the local tab and drop the ZIP
 into the upload area. The host validates the manifest, checks `compat.core`
 against its plugin-api version, checks for missing host peers, and registers
 the plugin; *Install* then renders the setup form and asks for the grants your
 manifest requests (public paths, SQL, …).
 
 **The idaria Hub** at [hub.idaria.ai](https://hub.idaria.ai) is the public
-registry. Every idaria host lists it under *Store → Hub* and installs from it
+plugin source. Every idaria host lists it under *Store → Hub* and installs from it
 after checking the ZIP's `sha256`. Publishing (`POST /api/publish`) needs the
-Hub's publish token, which the Hub operator holds; without it, hand the ZIP
-over directly. The ZIP you build here is exactly the artefact the Hub accepts.
+idaria Hub's publish token, which its operator holds; without it, hand the ZIP
+over directly. The ZIP you build here is exactly the artefact the idaria Hub accepts.
 
 ## Versioning
 
@@ -481,7 +479,7 @@ ZIP name (`out/<id>-<version>.zip`) changes with it.
 
 - [ ] `identity.id` == `package.json` `name`; `version`s match.
 - [ ] `compat.core` lower bound = the exact `@idaria/plugin-api` devDependency (the build checks it); raise both to use a newer API.
-- [ ] `identity.kind` is not `agent` or `extension`; no persona, `prompt_partial` skill or `AGENT.md`.
+- [ ] `identity.kind` is not `agent` or `extension`; no personality, `prompt_partial` skill or `AGENT.md`.
 - [ ] `lifecycle.entry: "dist/plugin.js"`.
 - [ ] Every registered tool has a matching `capabilities` entry with `side_effects`.
 - [ ] Models only via `ctx.llm`, network only via `ctx.http`.
@@ -494,7 +492,7 @@ ZIP name (`out/<id>-<version>.zip`) changes with it.
       `public_paths` entry.
 - [ ] Data only some people may see has an access scope in
       `permissions.access_scopes`, is registered with `scope`/`accessScope`
-      only when `ctx.accessScopes` exists, and `compat.core` is `>=1.135.0`.
+      only when `ctx.accessScopes` exists, and `compat.core` is `>=2.0.0`.
 - [ ] Every name you pass to `ctx.services.get`/`getOptional` is under
       `requires`/`optional_requires`.
 - [ ] `npm run typecheck` clean, `npm run build` produces the ZIP.

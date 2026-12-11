@@ -5,7 +5,7 @@ import { escapeHtml } from './greetingsPage.js';
 /**
  * Teams tabs (byte5ai/idaria#1620). A Teams tab loads its URL as a plain GET
  * with no idaria session and no bearer token, so it gets two mounts under ONE
- * declared and operator-granted `permissions.public_paths` entry:
+ * declared and administrator-granted `permissions.public_paths` entry:
  *
  *   <mountPath><path>         data-free shell,  auth: 'public'
  *   <mountPath>/_data<path>   the real page,    auth: 'teams-sso'

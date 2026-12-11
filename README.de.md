@@ -4,7 +4,7 @@
 
 ### Bau dir eigene [idaria](https://idaria.ai)-Plugins und -Channels, und pack sie mit einem Befehl in eine hochladbare ZIP.
 
-Eine fertige Vorlage zum Forken, mit zwei lauffähigen Beispielen und einem Build-Script, das deinen Code in genau die ZIP packt, die das idaria-Admin-UI annimmt. Forken, deine Logik einsetzen, ausliefern.
+Eine fertige Vorlage zum Forken, mit zwei lauffähigen Beispielen und einem Build-Script, das deinen Code in genau die ZIP packt, die idaria Admin annimmt. Forken, deine Logik einsetzen, ausliefern.
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-black.svg)](./LICENSE)
 [![Built for idaria](https://img.shields.io/badge/built%20for-idaria-2496ED.svg)](https://github.com/byte5ai/idaria)
@@ -18,7 +18,7 @@ Eine fertige Vorlage zum Forken, mit zwei lauffähigen Beispielen und einem Buil
 
 ---
 
-idaria ist ein agentisches OS: Jede Fähigkeit, jeder Channel und jedes Modell ist ein **Plugin**, das der Host zur Laufzeit lädt, konfiguriert und sandboxed. Ein Plugin ist nur die Lieferform; Agents entstehen im Agent Builder und bekommen die Tools der Plugins, die ein Operator ihnen gewährt. Dieses Repo ist eine fertige Vorlage zum Forken, mit zwei lauffähigen Beispielen und einem Build-Script, das deinen Code in genau die ZIP packt, die das idaria-Admin-UI annimmt.
+idaria ist ein agentisches OS: Jede Fähigkeit, jeder Channel und jedes Modell ist ein **Plugin**, das der Host zur Laufzeit lädt, konfiguriert und sandboxed. Ein Plugin ist nur die Lieferform; Agents entstehen im Agent Builder und bekommen die Tools der Plugins, die ein Administrator ihnen gewährt. Dieses Repo ist eine fertige Vorlage zum Forken, mit zwei lauffähigen Beispielen und einem Build-Script, das deinen Code in genau die ZIP packt, die idaria Admin annimmt.
 
 ---
 
@@ -28,16 +28,16 @@ Das `identity.kind` im Manifest eines Plugins ist einer von:
 
 | Kind | Was es ist | Beispiel |
 | --- | --- | --- |
-| `integration` | Zugang zu einem System mit eigenen Zugangsdaten, angeboten als Tools und Services. | gleiche Form wie das Tool-Beispiel |
+| `integration` | Zugang zu einem System mit eigenen Secrets, angeboten als Tools und Services. | gleiche Form wie das Tool-Beispiel |
 | `tool` | Tools mit lokaler Logik, optional mit eigenen Seiten (Browser und Teams-Tab), dazu `agent_templates`. | [`examples/tool-plugin`](./examples/tool-plugin) |
 | `skill` | Ein wiederverwendbares Vorgehen, dem ein Agent folgen kann. | |
 | `channel` | Eine Oberfläche (Discord, Slack, ein Webhook), die Nutzer-Nachrichten rein- und Antworten rausroutet. | [`examples/channel`](./examples/channel) |
-| `model` | Ein Modell-, Embedding- oder Transkriptions-Anbieter; nur das Modell-Gateway des Kernels ruft ihn auf. | |
-| `archetype` | Eine Art von Agent, im Agent Builder wählbar. | |
-| `system-module` | Infrastruktur von idaria selbst. | |
+| `model` | Ein Modell-, Embedding- oder Transkriptions-Provider; nur das Modell-Gateway des Kernels ruft ihn auf. | |
+| `blueprint` | Ein Blueprint: eine Art von Agent, im Agent Builder wählbar. | |
+| `system-function` | Eine Systemfunktion: Infrastruktur von idaria selbst. | |
 | `agent-template` | Nur Agent-Vorlagen, keine Tools. | |
 
-`agent` und `extension` sind **ausgemusterte** Kinds (eine frühere `extension` ist ein `system-module`, oder ein `model`-Plugin für einen LLM-Anbieter).
+`agent` und `extension` sind keine Kinds mehr: Der Kernel lehnt ein Paket ab, das eines davon deklariert (was früher eine `extension` war, deklariert `system-function`, oder `model` für einen Modell-Provider).
 
 Alle Plugins teilen einen Vertrag: Du exportierst ein `async activate(...)`, das ein Handle mit `close()` zurückgibt. Der Unterschied liegt darin, was du in der `manifest.yaml` deklarierst und welche `ctx`-Accessoren du nutzt.
 
@@ -45,11 +45,11 @@ Alle Plugins teilen einen Vertrag: Du exportierst ein `async activate(...)`, das
 
 Der Kernel lehnt ein Plugin beim Upload ab, das sie verletzt:
 
-- **Keine Persona.** Kein `persona`/`speaker`/`personality`/`system_prompt` im Manifest, keine `skills` mit `kind: prompt_partial`, keine `AGENT.md` (außer beim Kind `agent-template`). Ein Plugin hat keine eigene Modell-Schleife. Die Rolle, die ein Plugin früher trug, liefert es als **`agent_templates`** (inaktive Vorlagen, je eine pro Sprache), aus denen ein Operator einen Agenten macht.
+- **Keine Persönlichkeit.** Kein `persona`/`speaker`/`personality`/`system_prompt` im Manifest, keine `skills` mit `kind: prompt_partial`, keine `AGENT.md` (außer beim Kind `agent-template`). Ein Plugin hat keine eigene Modell-Schleife. Die Aufgabe, die ein Plugin früher trug, liefert es als **`agent_templates`** (inaktive Vorlagen, je eine pro Sprache), aus denen ein Administrator einen Agenten macht.
 - **Tools deklarieren `side_effects`.** Jedes mit `ctx.tools.register` registrierte Tool hat einen `capabilities`-Eintrag mit `side_effects: read | write | none`; ohne Eintrag gilt es als `unknown`. `activate` gibt `{ close }` zurück, kein Toolkit.
-- **Modelle nur über `ctx.llm`.** Keine rohen Modell-Services (`anthropicClient@1`, `llm@1`, `llmProviderPool`), kein eigener Anthropic-/OpenAI-Client, kein direkter Aufruf eines Modell-Anbieter-Hosts.
+- **Modelle nur über `ctx.llm`.** Keine rohen Modell-Services (`anthropicClient@1`, `llm@1`, `llmProviderPool`), kein eigener Anthropic-/OpenAI-Client, kein direkter Aufruf eines Modell-Provider-Hosts.
 - **Netz nur über `ctx.http`.** Der Kernel sandboxt den globalen `fetch` (`PLUGIN_EGRESS_MODE`); erlaubte Hosts stehen in `permissions.network.outbound`.
-- **`compat.core`** beginnt bei einem neuen Plugin mit `">=1.120.0 <2.0"`: Die Untergrenze ist gleich der exakten `@idaria/plugin-api`-devDependency, der Build prüft das (siehe [unten](#die-sdk-pakete-von-npm)), und 1.120.0 ist die erste Version auf npm. (Die neuen Kinds und `agent_templates` brauchen Hosts ab 1.78.0.)
+- **`compat.core`** beginnt bei einem neuen Plugin mit `">=2.0.0 <3.0"`: Die Untergrenze ist gleich der exakten `@idaria/plugin-api`-devDependency, und der Build prüft das (siehe [unten](#die-sdk-pakete-von-npm)). Ein Host mit plugin-api 2.x lehnt ein Paket ab, dessen Bereich 2.x nicht zulässt.
 
 ---
 
@@ -71,10 +71,10 @@ npm run typecheck
 npm run build
 ```
 
-Danach im idaria **Admin-UI -> Store -> Upload** die ZIP reinziehen.
+Danach in **idaria Admin -> Store -> Upload** die ZIP reinziehen.
 
-> ℹ️ Zwei Wege, ein Plugin auszuliefern. Lade die ZIP im Admin-UI hoch, oder
-> veröffentliche sie im **idaria-Hub** unter [hub.idaria.ai](https://hub.idaria.ai)
+> ℹ️ Zwei Wege, ein Plugin auszuliefern. Lade die ZIP in idaria Admin hoch, oder
+> veröffentliche sie im **idaria Hub** unter [hub.idaria.ai](https://hub.idaria.ai)
 > und installiere sie von dort auf jedem Host. Die ZIP, die du hier baust, ist
 > genau das, was beide annehmen.
 
@@ -114,7 +114,7 @@ idaria-plugin-starter/
 
 ### Die SDK-Pakete von npm
 
-`@idaria/plugin-api` und `@idaria/channel-sdk` liegen in der öffentlichen npm-Registry. Jedes Beispiel führt die Pakete, die es importiert, als **exakte** `devDependencies` (`@idaria/plugin-api` `1.135.0` im Tool-Beispiel, das Zugriffsbereiche nutzt, und `1.120.0` plus `@idaria/channel-sdk` `0.3.28` im Channel), `npm ci` ist also das ganze Setup: kein idaria-Checkout, kein Token. Sie dienen nur zum Kompilieren und Testen. Der Build hält sie `external`, die ZIP enthält kein `node_modules`, und zur Laufzeit liefert der Host seine eigene Kopie. Ein Channel braucht außerdem `@types/express`, wie der Beispiel-Channel, weil `CoreApi` seine Route-Typen aus `express` nimmt.
+`@idaria/plugin-api` und `@idaria/channel-sdk` liegen in der öffentlichen npm-Registry. Jedes Beispiel führt die Pakete, die es importiert, als **exakte** `devDependencies` (`@idaria/plugin-api` `2.0.0` in beiden Beispielen, dazu `@idaria/channel-sdk` `0.5.0` im Channel), `npm ci` ist also das ganze Setup: kein idaria-Checkout, kein Token. Sie dienen nur zum Kompilieren und Testen. Der Build hält sie `external`, die ZIP enthält kein `node_modules`, und zur Laufzeit liefert der Host seine eigene Kopie. Ein Channel braucht außerdem `@types/express`, wie der Beispiel-Channel, weil `CoreApi` seine Route-Typen aus `express` nimmt.
 
 Die exakte `@idaria/plugin-api`-devDependency ist **gleich der Untergrenze von `compat.core`** im Manifest (ADR 0405 im idaria-Repo), ein Plugin kompiliert also gegen den ältesten Host, den es zu unterstützen verspricht. `npm run build` prüft das und bricht bei einer Abweichung ab. Für eine neuere API hebst du beides in einer Änderung an ([01 · Erste Schritte](./docs/de/01-erste-schritte.md#gegen-welche-idaria-version-du-baust)).
 

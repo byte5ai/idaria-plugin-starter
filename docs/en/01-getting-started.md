@@ -7,7 +7,7 @@ This page gets you from a fresh clone to an uploadable ZIP.
 - **Node ≥ 20** (the repo pins **22** via `.nvmrc`; run `nvm use`).
 - The **`zip`** CLI (preinstalled on macOS/Linux; on Windows use `7z` or
   PowerShell `Compress-Archive` and adjust `scripts/build-zip.mjs`).
-- Access to an **idaria host** with the admin UI, to install what you build.
+- Access to an **idaria host** with idaria Admin, to install what you build.
 
 ## Install
 
@@ -37,7 +37,7 @@ When you upload and install the ZIP, the idaria host:
 1. reads `manifest.yaml` and validates it,
 2. checks `compat.core` against its own `@idaria/plugin-api` version and
    refuses the package if the range excludes it (see below),
-3. records the permissions you declared and asks the operator to grant the
+3. records the permissions you declared and asks the administrator to grant the
    ones that need consent (public paths, SQL, …),
 4. dynamically imports `dist/plugin.js`,
 5. calls `activate(ctx)` (or `activate(ctx, core)` for a channel), then your
@@ -69,19 +69,19 @@ unless the manifest declares the permission that gates them. Guard with
 ## What kind of plugin you build
 
 A plugin is only the delivery form; `identity.kind` says what it delivers:
-`integration`, `tool`, `skill`, `channel`, `model`, `archetype`,
-`system-module` or `agent-template`. The kinds `agent` and `extension` are
-retired: a plugin has no persona and no model loop of its own, it delivers
+`integration`, `tool`, `skill`, `channel`, `model`, `blueprint`,
+`system-function` or `agent-template`. The kinds `agent` and `extension` are
+gone, and the kernel refuses a package that declares one: a plugin has no personality and no model loop of its own, it delivers
 tools and the agent speaks. See [02](./02-build-a-capability-plugin.md#what-a-plugin-is-and-what-it-is-not).
 
 ## Which idaria version you build against
 
 `@idaria/plugin-api` is the contract between your plugin and the host. It
-is versioned with SemVer and only grows within 1.x. It is published on npm,
+is versioned with SemVer and only grows within 2.x. It is published on npm,
 and each example pins it as an **exact** `devDependency` (this repo:
-**`@idaria/plugin-api` 1.135.0** in the tool example, which uses access
-scopes, and **1.120.0** plus **`@idaria/channel-sdk` 0.3.28** in the channel). The package ships its `CHANGELOG.md`; the source is
-[`middleware/packages/plugin-api/CHANGELOG.md`](https://github.com/byte5ai/idaria/blob/main/middleware/packages/plugin-api/CHANGELOG.md)
+**`@idaria/plugin-api` 2.0.0** in both examples, plus
+**`@idaria/channel-sdk` 0.5.0** in the channel). The package ships its `CHANGELOG.md`; the source is
+[`kernel/packages/plugin-api/CHANGELOG.md`](https://github.com/byte5ai/idaria/blob/main/kernel/packages/plugin-api/CHANGELOG.md)
 in the idaria repo.
 
 The SDK packages are only for compiling and testing. The build keeps them
@@ -96,16 +96,16 @@ install, and refuses the package outside it (`package.incompatible_core` /
 devDependency** (ADR 0405 in the idaria repo). Your plugin then compiles
 against the oldest host it claims to support and cannot use an export that host
 lacks. `npm run build` checks it and fails on a mismatch, a version range
-(`^1.120.0`) as devDependency, or a `compat.core` that does not start with
-`>=x.y.z`. The channel example uses `"1.120.0"` and `">=1.120.0 <2.0"`
-(1.120.0 is the first plugin-api version on npm), the tool example `"1.135.0"`
-and `">=1.135.0 <2.0"` (the first host that enforces access scopes).
+(`^2.0.0`) as devDependency, or a `compat.core` that does not start with
+`>=x.y.z`. Both examples use `"2.0.0"` and `">=2.0.0 <3.0"`. plugin-api 2.0.0
+renamed the code names of 1.x to the product glossary without an alias, so a
+host with plugin-api 2.x refuses a package whose range does not admit 2.x.
 
-To use a newer API, raise both in one change, for example to 1.125.0:
+To use a newer API, raise both in one change, for example to 2.3.0:
 
 ```bash
-npm install -D -E -w examples/tool-plugin @idaria/plugin-api@1.125.0
-# then in examples/tool-plugin/manifest.yaml:  core: ">=1.125.0 <2.0"
+npm install -D -E -w examples/tool-plugin @idaria/plugin-api@2.3.0
+# then in examples/tool-plugin/manifest.yaml:  core: ">=2.3.0 <3.0"
 npm run typecheck && npm run build
 ```
 

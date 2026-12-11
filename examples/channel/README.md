@@ -1,7 +1,7 @@
 # Example: `@acme/channel-webhook`
 
 A minimal idaria **channel** plugin. It accepts an inbound, HMAC-signed JSON
-webhook, drives an orchestrator turn, and returns the assembled reply. The
+webhook, drives an agent turn, and returns the assembled reply. The
 webhook is registered with `auth: 'custom'` + `body: 'raw'` under a declared
 `permissions.public_paths` entry, because the sender has no idaria session. Use it as the skeleton
 for a real platform adapter (Discord, Slack, Telegram, …).
@@ -12,7 +12,7 @@ for a real platform adapter (Discord, Slack, Telegram, …).
 | --- | --- |
 | `manifest.yaml` | Identity, `channel` transport block, install form, permissions, `admin_ui_path`. |
 | `src/plugin.ts` | Exports `activate(ctx, core)`; verifies the `x-signature-256` HMAC, mounts the webhook (`'custom'`) + admin (`'session'`) routes, drives turns via `core.handleTurnStream`. |
-| `src/adminRouter.ts` | The status iframe the web UI renders. |
+| `src/adminRouter.ts` | The status iframe idaria Admin renders. |
 | `assets/icon.svg` | Store icon. |
 
 ## Build a ZIP
@@ -23,8 +23,8 @@ npm run build -w examples/channel
 # → examples/channel/out/acme-channel-webhook-0.1.0.zip
 ```
 
-Upload that ZIP in the idaria admin UI (**Store → Upload**). It needs a host
-whose plugin-api is 1.120.0 or newer (`compat.core`). That floor equals the
+Upload that ZIP in idaria Admin (**Store → Upload**). It needs a host
+whose plugin-api is 2.0.0 or newer (`compat.core`). That floor equals the
 exact `@idaria/plugin-api` devDependency in `package.json`; the build fails
 when the two differ. `@idaria/channel-sdk` is pinned exactly as well.
 
@@ -34,7 +34,7 @@ Set the signing secret, grant the public path `/api/example-channel/webhook`
 (install dialog or store page), then:
 
 ```bash
-BODY='{ "text": "hello", "conversationId": "c1", "userId": "u1" }'
+BODY='{ "text": "hello", "chatId": "c1", "userId": "u1" }'
 SIG="sha256=$(printf '%s' "$BODY" | openssl dgst -sha256 -hmac "$SIGNING_SECRET" | sed 's/^.* //')"
 curl -X POST https://<your-idaria-host>/api/example-channel/webhook \
   -H 'content-type: application/json' \

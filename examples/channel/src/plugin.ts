@@ -19,10 +19,10 @@ export const CHANNEL_ID = '@acme/channel-webhook' as const;
  * The inbound webhook. It must be reachable WITHOUT an idaria session (the
  * sender is an external system), so it is registered with `auth: 'custom'` and
  * this exact prefix is declared in manifest `permissions.public_paths`. The
- * operator has to grant it after install; until then it is not served.
+ * administrator has to grant it after install; until then it is not served.
  */
 const WEBHOOK_PREFIX = '/api/example-channel/webhook';
-/** The admin UI stays behind the operator session (the default). */
+/** The admin UI stays behind the administrator session (the default). */
 const ADMIN_PREFIX = '/api/example-channel/admin';
 
 const SIGNATURE_HEADER = 'x-signature-256';
@@ -40,7 +40,7 @@ function hasValidSignature(raw: Buffer, given: string | undefined, secret: strin
 
 interface WebhookBody {
   text?: unknown;
-  conversationId?: unknown;
+  chatId?: unknown;
   userId?: unknown;
 }
 
@@ -55,7 +55,7 @@ function parseBody(raw: Buffer): WebhookBody | null {
 
 /**
  * Channel plugins export `activate(ctx, core)`. `ctx` scopes secrets/config/
- * routes to this plugin; `core` drives orchestrator turns and resolves users.
+ * routes to this plugin; `core` drives agent turns and resolves users.
  */
 export async function activate(ctx: PluginContext, core: CoreApi): Promise<ChannelHandle> {
   const channelId = ctx.agentId;
@@ -100,20 +100,20 @@ export async function activate(ctx: PluginContext, core: CoreApi): Promise<Chann
 
       // Translate the native payload into the core, channel-agnostic turn.
       //
-      // NOTE: this single-tenant example drives the shared orchestrator via
+      // NOTE: this single-tenant example drives the shared agent runtime via
       // `core.handleTurnStream`. A real multi-tenant / direct-agent channel —
-      // one where the operator binds several Agents to distinct routes — MUST
+      // one where the administrator binds several Agents to distinct routes — MUST
       // set `channelType` + `channelKey` here and resolve the bound agent per
       // turn with `resolveChatAgentForChannel(ctx, channelType, channelKey)`
       // instead of forwarding to the shared singleton.
       const turn: IncomingTurn = {
         channelId,
-        conversationId: typeof body?.conversationId === 'string' ? body.conversationId : 'default',
+        chatId: typeof body?.chatId === 'string' ? body.chatId : 'default',
         text,
         userRef: { kind: 'custom', id: typeof body?.userId === 'string' ? body.userId : 'anonymous' },
       };
 
-      // Drive an orchestrator turn. `handleTurnStream` yields the full
+      // Drive an agent turn. `handleTurnStream` yields the full
       // ChatStreamEvent union; branch on `event.type` to consume it. This
       // minimal adapter accumulates the `text_delta` preview (minus what
       // `text_retract` takes back) and prefers the authoritative `done.answer`.
@@ -152,7 +152,7 @@ export async function activate(ctx: PluginContext, core: CoreApi): Promise<Chann
       // trailing-line "I won't reply because…" anti-pattern; the strict compare
       // against `NO_REPLY_SENTINEL` short-circuits the common case.
       if (answer === NO_REPLY_SENTINEL || isNoReply({ text: answer })) {
-        core.log('info', 'dropping no-reply turn', { conversationId: turn.conversationId });
+        core.log('info', 'dropping no-reply turn', { chatId: turn.chatId });
         res.status(204).end();
         return;
       }
@@ -169,7 +169,7 @@ export async function activate(ctx: PluginContext, core: CoreApi): Promise<Chann
     body: 'raw',
   });
 
-  // ── Admin UI: status iframe surfaced by the idaria web UI. ──────────────
+  // ── Admin UI: status iframe surfaced by idaria Admin. ───────────────────
   const disposeAdmin = ctx.routes.register(
     ADMIN_PREFIX,
     createAdminRouter({

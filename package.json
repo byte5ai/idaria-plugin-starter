@@ -1,6 +1,6 @@
 {
   "name": "idaria-plugin-starter",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "type": "module",
   "description": "Starter template for building idaria plugins and channels, with a one-command ZIP build for upload.",
