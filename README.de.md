@@ -33,11 +33,11 @@ Das `identity.kind` im Manifest eines Plugins ist einer von:
 | `skill` | Ein wiederverwendbares Vorgehen, dem ein Agent folgen kann. | |
 | `channel` | Eine Oberfläche (Discord, Slack, ein Webhook), die Nutzer-Nachrichten rein- und Antworten rausroutet. | [`examples/channel`](./examples/channel) |
 | `model` | Ein Modell-, Embedding- oder Transkriptions-Provider; nur das Modell-Gateway des Kernels ruft ihn auf. | |
-| `archetype` | Ein Blueprint: eine Art von Agent, im Agent Builder wählbar. | |
-| `system-module` | Eine Systemfunktion: Infrastruktur von idaria selbst. | |
+| `blueprint` | Ein Blueprint: eine Art von Agent, im Agent Builder wählbar. | |
+| `system-function` | Eine Systemfunktion: Infrastruktur von idaria selbst. | |
 | `agent-template` | Nur Agent-Vorlagen, keine Tools. | |
 
-`agent` und `extension` sind keine Kinds mehr: Der Kernel lehnt ein Paket ab, das eines davon deklariert (was früher eine `extension` war, deklariert `system-module`, oder `model` für einen Modell-Provider).
+`agent` und `extension` sind keine Kinds mehr: Der Kernel lehnt ein Paket ab, das eines davon deklariert (was früher eine `extension` war, deklariert `system-function`, oder `model` für einen Modell-Provider).
 
 Alle Plugins teilen einen Vertrag: Du exportierst ein `async activate(...)`, das ein Handle mit `close()` zurückgibt. Der Unterschied liegt darin, was du in der `manifest.yaml` deklarierst und welche `ctx`-Accessoren du nutzt.
 
@@ -49,7 +49,7 @@ Der Kernel lehnt ein Plugin beim Upload ab, das sie verletzt:
 - **Tools deklarieren `side_effects`.** Jedes mit `ctx.tools.register` registrierte Tool hat einen `capabilities`-Eintrag mit `side_effects: read | write | none`; ohne Eintrag gilt es als `unknown`. `activate` gibt `{ close }` zurück, kein Toolkit.
 - **Modelle nur über `ctx.llm`.** Keine rohen Modell-Services (`anthropicClient@1`, `llm@1`, `llmProviderPool`), kein eigener Anthropic-/OpenAI-Client, kein direkter Aufruf eines Modell-Provider-Hosts.
 - **Netz nur über `ctx.http`.** Der Kernel sandboxt den globalen `fetch` (`PLUGIN_EGRESS_MODE`); erlaubte Hosts stehen in `permissions.network.outbound`.
-- **`compat.core`** beginnt bei einem neuen Plugin mit `">=1.120.0 <2.0"`: Die Untergrenze ist gleich der exakten `@idaria/plugin-api`-devDependency, der Build prüft das (siehe [unten](#die-sdk-pakete-von-npm)), und 1.120.0 ist die erste Version auf npm. (Die neuen Kinds und `agent_templates` brauchen Hosts ab 1.78.0.)
+- **`compat.core`** beginnt bei einem neuen Plugin mit `">=2.0.0 <3.0"`: Die Untergrenze ist gleich der exakten `@idaria/plugin-api`-devDependency, und der Build prüft das (siehe [unten](#die-sdk-pakete-von-npm)). Ein Host mit plugin-api 2.x lehnt ein Paket ab, dessen Bereich 2.x nicht zulässt.
 
 ---
 
@@ -114,7 +114,7 @@ idaria-plugin-starter/
 
 ### Die SDK-Pakete von npm
 
-`@idaria/plugin-api` und `@idaria/channel-sdk` liegen in der öffentlichen npm-Registry. Jedes Beispiel führt die Pakete, die es importiert, als **exakte** `devDependencies` (`@idaria/plugin-api` `1.135.0` im Tool-Beispiel, das Zugriffsbereiche nutzt, und `1.120.0` plus `@idaria/channel-sdk` `0.3.28` im Channel), `npm ci` ist also das ganze Setup: kein idaria-Checkout, kein Token. Sie dienen nur zum Kompilieren und Testen. Der Build hält sie `external`, die ZIP enthält kein `node_modules`, und zur Laufzeit liefert der Host seine eigene Kopie. Ein Channel braucht außerdem `@types/express`, wie der Beispiel-Channel, weil `CoreApi` seine Route-Typen aus `express` nimmt.
+`@idaria/plugin-api` und `@idaria/channel-sdk` liegen in der öffentlichen npm-Registry. Jedes Beispiel führt die Pakete, die es importiert, als **exakte** `devDependencies` (`@idaria/plugin-api` `2.0.0` in beiden Beispielen, dazu `@idaria/channel-sdk` `0.5.0` im Channel), `npm ci` ist also das ganze Setup: kein idaria-Checkout, kein Token. Sie dienen nur zum Kompilieren und Testen. Der Build hält sie `external`, die ZIP enthält kein `node_modules`, und zur Laufzeit liefert der Host seine eigene Kopie. Ein Channel braucht außerdem `@types/express`, wie der Beispiel-Channel, weil `CoreApi` seine Route-Typen aus `express` nimmt.
 
 Die exakte `@idaria/plugin-api`-devDependency ist **gleich der Untergrenze von `compat.core`** im Manifest (ADR 0405 im idaria-Repo), ein Plugin kompiliert also gegen den ältesten Host, den es zu unterstützen verspricht. `npm run build` prüft das und bricht bei einer Abweichung ab. Für eine neuere API hebst du beides in einer Änderung an ([01 · Erste Schritte](./docs/de/01-erste-schritte.md#gegen-welche-idaria-version-du-baust)).
 

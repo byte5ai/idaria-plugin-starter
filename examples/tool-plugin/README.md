@@ -33,7 +33,7 @@ npm run build -w examples/tool-plugin
 ```
 
 Upload that ZIP in idaria Admin (**Store → Upload**). It needs a host
-whose plugin-api is 1.135.0 or newer (`compat.core`, the first host that
+whose plugin-api is 2.0.0 or newer (`compat.core`, the first host that
 enforces access scopes). That floor equals the
 exact `@idaria/plugin-api` devDependency in `package.json`; the build fails
 when the two differ, so raise both together to use a newer API.

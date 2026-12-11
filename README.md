@@ -40,12 +40,12 @@ A plugin's manifest `identity.kind` is one of:
 | `skill` | A reusable procedure an agent can follow. | |
 | `channel` | A surface (Discord, Slack, a webhook…) that routes user messages in and replies back out. | [`examples/channel`](./examples/channel) |
 | `model` | A model, embeddings or transcription provider; only the kernel's model gateway calls it. | |
-| `archetype` | A blueprint: a kind of agent, selectable in the Agent Builder. | |
-| `system-module` | A system function: infrastructure of idaria itself. | |
+| `blueprint` | A blueprint: a kind of agent, selectable in the Agent Builder. | |
+| `system-function` | A system function: infrastructure of idaria itself. | |
 | `agent-template` | Only agent templates, no tools. | |
 
 `agent` and `extension` are no kinds any more: the kernel refuses a package
-that declares one (what used to be an `extension` declares `system-module`,
+that declares one (what used to be an `extension` declares `system-function`,
 or `model` for a model provider).
 
 All plugins share one contract: export an `async activate(...)` that returns a
@@ -70,10 +70,10 @@ The kernel rejects a plugin at upload that breaks them:
   to a model provider host.
 - **Network only via `ctx.http`.** The kernel sandboxes the global `fetch`
   (`PLUGIN_EGRESS_MODE`); allowed hosts are `permissions.network.outbound`.
-- **`compat.core`** starts at `">=1.120.0 <2.0"` for a new plugin: its lower
-  bound equals the exact `@idaria/plugin-api` devDependency, the build checks
-  that (see [below](#the-sdk-packages-from-npm)), and 1.120.0 is the first
-  version on npm. (The new kinds and `agent_templates` need hosts from 1.78.0.)
+- **`compat.core`** starts at `">=2.0.0 <3.0"` for a new plugin: its lower
+  bound equals the exact `@idaria/plugin-api` devDependency, and the build
+  checks that (see [below](#the-sdk-packages-from-npm)). A host with
+  plugin-api 2.x refuses a package whose range does not admit 2.x.
 
 ---
 
@@ -143,9 +143,8 @@ idaria-plugin-starter/
 
 `@idaria/plugin-api` and `@idaria/channel-sdk` are published on the public
 npm registry. Each example lists the ones it imports as **exact**
-`devDependencies` (`@idaria/plugin-api` `1.135.0` in the tool example, which
-uses access scopes, and `1.120.0` plus `@idaria/channel-sdk` `0.3.28` in the
-channel), so `npm ci` is the whole setup: no idaria checkout,
+`devDependencies` (`@idaria/plugin-api` `2.0.0` in both examples, plus
+`@idaria/channel-sdk` `0.5.0` in the channel), so `npm ci` is the whole setup: no idaria checkout,
 no token. They are only for compiling and testing. The build keeps them
 `external`, the ZIP carries no `node_modules`, and at runtime the host supplies
 its own copy. A channel also needs `@types/express`, as the example channel

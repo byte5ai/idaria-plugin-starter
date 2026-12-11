@@ -20,11 +20,11 @@ A plugin is only the delivery form. Its manifest `identity.kind` is one of:
 | `skill` | A reusable procedure an agent can follow. |
 | `channel` | A surface that routes user messages in and replies out ([03](./03-build-a-channel.md)). |
 | `model` | A model, embeddings or transcription provider; only the kernel's model gateway calls it. |
-| `archetype` | A blueprint: a kind of agent (how an agent behaves), selectable in the Agent Builder. |
-| `system-module` | A system function: infrastructure of idaria itself. |
+| `blueprint` | A blueprint: a kind of agent (how an agent behaves), selectable in the Agent Builder. |
+| `system-function` | A system function: infrastructure of idaria itself. |
 | `agent-template` | Only templates (see below), no tools. |
 
-`agent` and `extension` are **gone** (`provider` and `ui` are retired names, too). What used to be an `extension` declares `system-module`, or `model`
+`agent` and `extension` are **gone** (`provider` and `ui` are retired names, too). What used to be an `extension` declares `system-function`, or `model`
 when it is a model provider. A former `agent` plugin becomes a `tool` or
 `integration` plugin plus an agent template. The kernel refuses a package that
 still declares a removed kind, on upload and on install, and does not run one
@@ -33,8 +33,8 @@ that is already installed.
 **The boundary.** A plugin has no personality and no model loop of its own. The
 kernel refuses a manifest with `persona`, `speaker`, `personality` or
 `system_prompt`, a `skills` entry of `kind: prompt_partial`, or an `AGENT.md`
-(`AGENT.md` is allowed only for kind `agent-template`). There is no
-`ctx.subAgent` and no toolkit object returned from `activate`. A plugin has no
+(`AGENT.md` is allowed only for kind `agent-template`). A plugin
+starts no agent of its own and returns no toolkit object from `activate`. A plugin has no
 chat memory either; technical state of its own is fine.
 
 What used to be personality text goes to two places:
@@ -53,7 +53,7 @@ template per language:
 ```yaml
 agent_templates:
   - id: "greeter"                 # ^[a-z][a-z0-9-]{0,62}$, unique in the package
-    archetype: "standard"         # optional
+    blueprint: "standard"         # optional
     name: "Greeter"               # <= 120
     short_description: "…"        # <= 80
     long_description: "…"         # <= 4000
@@ -61,7 +61,7 @@ agent_templates:
       You are a warm, concise greeter. …
     language: "en"                # BCP 47
     verbosity: "brief"            # tldr | brief | standard | detailed | max (optional)
-    persona:                      # optional: Agent Builder axes, 0-100
+    personality:                      # optional: Agent Builder axes, 0-100
       axes: { warmth: 70, conciseness: 80 }
     capabilities: ["@acme/tool-hello"]   # suggestions only
 ```
@@ -232,8 +232,7 @@ export async function verifyConnection(ctx: PluginContext): Promise<PluginConnec
 accepts it with a `cause` (`http_401`, `http_403_auth`,
 `protocol_auth_failure`); without one it is demoted to `inconclusive`.
 `classifyHttpAuthFailure` and `PluginConnectionVerdict` are runtime/type
-exports since plugin-api 1.35.0, so every version on npm (from 1.120.0) has
-them; the `@idaria/plugin-api` devDependency and the `compat.core` floor stay
+exports of plugin-api; the `@idaria/plugin-api` devDependency and the `compat.core` floor stay
 equal as always (see
 [01](./01-getting-started.md#which-idaria-version-you-build-against)).
 
@@ -424,7 +423,7 @@ and `reason`:
 ### `memoryStore@1` does not reach private memory
 
 The bounded `memoryStore@1` never reaches the private `/memories` trees
-(`orchestrators`, `agents`, `contexts`, `sessions`, `chat-sessions`,
+(`private`, `agents`, `contexts`, `sessions`, `chat-sessions`,
 `ui-prefs`, `_plugin-trees`) or loose files at the root, inside or outside
 a turn. A refused path throws `MemoryPathError`, not
 `GraphServiceRefusedError`. A plugin reads `core` and the other `_*` trees and
@@ -506,8 +505,7 @@ ctx.uiRoutes.register({ routeId: 'greetings', path: '/teams/greetings', title: '
 
 ```yaml
 compat:
-  core: ">=1.135.0 <2.0"     # = the @idaria/plugin-api devDependency; Teams SSO alone needs 1.51.0,
-                             #   access scopes (below) 1.135.0
+  core: ">=2.0.0 <3.0"       # = the @idaria/plugin-api devDependency
 permissions:
   public_paths:
     - "/p/tool-hello/teams"
@@ -583,8 +581,7 @@ exactly that; see [03 · Build a channel](./03-build-a-channel.md#inbound-the-we
 Some data is for part of the organisation only: personnel data, contents of
 a discussion, figures of one department. A plugin does not keep lists of
 people for that. It **names what needs protecting**, the administrator **binds
-it to people and groups**, and the kernel **checks it** (ADR 0424, plugin-api
-1.135.0, idaria core v0.302.0 or newer).
+it to people and groups**, and the kernel **checks it** (ADR 0424).
 
 **1. Declare the scope** in `permissions.access_scopes`: an `id` (lower-case
 dotted segments, at most 64 characters), a `label` and a `reason`, each a
@@ -613,11 +610,9 @@ if (ctx.accessScopes) {
 
 - **One feature test:** `ctx.accessScopes` exists only on a host that checks
   scopes at routes **and** tools. Without it, register nothing for that data
-  (the example keeps `hello_say` and drops `hello_stats` and the page): a host
-  before plugin-api 1.126.0 ignores `scope` and `accessScope` and would serve
-  the data to everyone; a host from 1.126.0 to 1.134.x refuses the
-  registration, so the activation fails. Raise `compat.core` (and the
-  plugin-api devDependency) to `>=1.135.0`.
+  (the example keeps `hello_say` and drops `hello_stats` and the page). Every
+  host with plugin-api 2.x has it; the test costs one line and keeps the data
+  closed if that ever changes.
 - **Routes:** `scope` only with `auth: 'session'` or `'teams-sso'`, never with
   `'public'`, `'custom'` or `body: 'raw'`; the registration throws for a scope
   the manifest does not declare. The kernel checks after authentication and

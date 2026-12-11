@@ -40,7 +40,7 @@ function hasValidSignature(raw: Buffer, given: string | undefined, secret: strin
 
 interface WebhookBody {
   text?: unknown;
-  conversationId?: unknown;
+  chatId?: unknown;
   userId?: unknown;
 }
 
@@ -108,7 +108,7 @@ export async function activate(ctx: PluginContext, core: CoreApi): Promise<Chann
       // instead of forwarding to the shared singleton.
       const turn: IncomingTurn = {
         channelId,
-        conversationId: typeof body?.conversationId === 'string' ? body.conversationId : 'default',
+        chatId: typeof body?.chatId === 'string' ? body.chatId : 'default',
         text,
         userRef: { kind: 'custom', id: typeof body?.userId === 'string' ? body.userId : 'anonymous' },
       };
@@ -152,7 +152,7 @@ export async function activate(ctx: PluginContext, core: CoreApi): Promise<Chann
       // trailing-line "I won't reply because…" anti-pattern; the strict compare
       // against `NO_REPLY_SENTINEL` short-circuits the common case.
       if (answer === NO_REPLY_SENTINEL || isNoReply({ text: answer })) {
-        core.log('info', 'dropping no-reply turn', { conversationId: turn.conversationId });
+        core.log('info', 'dropping no-reply turn', { chatId: turn.chatId });
         res.status(204).end();
         return;
       }

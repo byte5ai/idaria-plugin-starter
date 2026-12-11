@@ -31,7 +31,7 @@ identity:
 # package.json devDependencies; `npm run build` fails otherwise (ADR 0405).
 # To use a newer API, raise both together.
 compat:
-  core: ">=1.120.0 <2.0"
+  core: ">=2.0.0 <3.0"
   node: ">=20"
 
 depends_on: []

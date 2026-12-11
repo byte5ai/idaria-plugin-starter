@@ -24,7 +24,7 @@ npm run build -w examples/channel
 ```
 
 Upload that ZIP in idaria Admin (**Store → Upload**). It needs a host
-whose plugin-api is 1.120.0 or newer (`compat.core`). That floor equals the
+whose plugin-api is 2.0.0 or newer (`compat.core`). That floor equals the
 exact `@idaria/plugin-api` devDependency in `package.json`; the build fails
 when the two differ. `@idaria/channel-sdk` is pinned exactly as well.
 
@@ -34,7 +34,7 @@ Set the signing secret, grant the public path `/api/example-channel/webhook`
 (install dialog or store page), then:
 
 ```bash
-BODY='{ "text": "hello", "conversationId": "c1", "userId": "u1" }'
+BODY='{ "text": "hello", "chatId": "c1", "userId": "u1" }'
 SIG="sha256=$(printf '%s' "$BODY" | openssl dgst -sha256 -hmac "$SIGNING_SECRET" | sed 's/^.* //')"
 curl -X POST https://<your-idaria-host>/api/example-channel/webhook \
   -H 'content-type: application/json' \

@@ -11,7 +11,7 @@ schema_version: "1"            # erforderlich
 identity:
   id: "@you/your-plugin"       # erforderlich; Reverse-DNS, == package.json "name"
   kind: "tool"                 # integration | tool | skill | channel | model |
-                               # archetype | system-module | agent-template
+                               # blueprint | system-function | agent-template
                                # ("agent" und "extension" werden abgelehnt)
   domain: "your-domain"        # kurzer Routing-/Gruppierungs-Key
   name: "Your Plugin"          # Anzeigename
@@ -27,10 +27,10 @@ identity:
   categories: ["examples"]     # optionale Store-Facetten
 
 compat:
-  core: ">=1.120.0 <2.0"       # Bereich der @idaria/plugin-api-Version DES HOSTS;
-                               # geprüft bei Upload und Installation (Default ">=1.0 <2.0").
+  core: ">=2.0.0 <3.0"       # Bereich der @idaria/plugin-api-Version DES HOSTS;
+                               # geprüft bei Upload und Installation (Default ">=2.0 <3.0").
                                # Untergrenze = exakte @idaria/plugin-api-devDependency
-                               # (npm run build prüft das); npm beginnt bei 1.120.0
+                               # (npm run build prüft das)
   node: ">=20"                 # optional
 
 depends_on: []                 # Plugin-Ids, die vorher installiert sein müssen;
@@ -135,8 +135,8 @@ agent_templates:               # inaktive Vorlagen für den Agent Builder (die A
     instructions: "…"          # <= 20000
     language: "de"             # BCP 47
     capabilities: ["@you/your-plugin"]   # nur Vorschläge
-    # optional: archetype, verbosity (tldr|brief|standard|detailed|max),
-    #           persona: { axes: { warmth: 60 } }  — streng: unbekannte Felder lehnen ab
+    # optional: blueprint, verbosity (tldr|brief|standard|detailed|max),
+    #           personality: { axes: { warmth: 60 } }  — streng: unbekannte Felder lehnen ab
 
 jobs:                          # geplante Background-Jobs; braucht den Host-
   - name: "weekly-digest"      #   Scheduler. Gated auch ctx.jobs.register.
@@ -181,13 +181,13 @@ channel:
 | `skill` | Ein wiederverwendbares Vorgehen, dem ein Agent folgen kann. |
 | `channel` | Eine Oberfläche, die Nutzer-Nachrichten rein- und Antworten rausroutet. |
 | `model` | Ein Modell-, Embedding- oder Transkriptions-Provider; nur das Modell-Gateway des Kernels ruft ihn auf. |
-| `archetype` | Ein Blueprint: eine Art von Agent, im Agent Builder wählbar. |
-| `system-module` | Eine Systemfunktion: Infrastruktur von idaria selbst. |
+| `blueprint` | Ein Blueprint: eine Art von Agent, im Agent Builder wählbar. |
+| `system-function` | Eine Systemfunktion: Infrastruktur von idaria selbst. |
 | `agent-template` | Nur Agent-Vorlagen, keine Tools. |
 
 `agent` und `extension` gibt es nicht mehr: Der Kernel lehnt ein Paket ab, das
 eines davon deklariert. Was früher eine `extension` war, deklariert
-`system-module` (oder `model`, wenn es ein Modell-Provider ist); ein
+`system-function` (oder `model`, wenn es ein Modell-Provider ist); ein
 früheres `agent`-Plugin ist ein `tool`- oder `integration`-Plugin plus
 Agent-Vorlage.
 
@@ -221,7 +221,7 @@ ein Feld nur, wenn du die Capability nutzt, die es gated.
   hinzugekommene API (jede Ergänzung steht im `CHANGELOG.md` des Pakets) hebst
   du beides zusammen an, siehe
   [01](./01-erste-schritte.md#gegen-welche-idaria-version-du-baust). Behalte
-  `<2.0`. Ohne `compat` nimmt der Host `">=1.0 <2.0"` an, die Build-Prüfung
+  `<3.0`. Ohne `compat` nimmt der Host `">=2.0 <3.0"` an, die Build-Prüfung
   braucht die Untergrenze aber ausgeschrieben.
 - **`depends_on`** — konkrete Plugin-Ids. Die Installation wird abgelehnt,
   solange sie nicht installiert sind, und dein `ctx.secrets` / `ctx.config`
@@ -246,7 +246,7 @@ ein Feld nur, wenn du die Capability nutzt, die es gated.
   Install-Dialog oder auf der Store-Seite frei; ohne Freigabe wird er nicht
   ausgeliefert. Siehe [Seiten und Teams-Tabs](./02-capability-plugin-bauen.md#seiten-und-teams-tabs).
 - **`permissions.access_scopes`** — Daten, die nur manche sehen dürfen (ADR
-  0424, plugin-api 1.135.0): eine Liste aus `{ id, label, reason }`, höchstens
+  0424): eine Liste aus `{ id, label, reason }`, höchstens
   16. Das Plugin registriert Routen mit `{ scope }` und Tools mit
   `{ accessScope }`; der Administrator bindet jeden Scope auf der Plugin-Seite an
   Personen und Gruppen; Administratoren halten jeden Scope. Siehe
@@ -265,8 +265,7 @@ ein Feld nur, wenn du die Capability nutzt, die es gated.
   Jedes Plugin liest `core` und die `_*`-Bäume und ändert keinen davon
   (idaria ADR-0256).
 - **`permissions.sql.tables`** — die Tabellen, die dir gehören, und was ein
-  User-Purge mit den Zeilen einer Person darin tut (idaria ADR-0426,
-  `@idaria/plugin-api` >= 1.137.0; ein älterer Host ignoriert den Schlüssel).
+  User-Purge mit den Zeilen einer Person darin tut (idaria ADR-0426).
   Liste **jede** Tabelle, auch die ohne Personendaten (`person: none`); eine
   Tabelle mit Daten und ohne Eintrag meldet der Kernel dem Administrator als
   „enthält Daten, die dieser Purge nicht erreicht“. Pro Tabelle:
@@ -330,9 +329,7 @@ ein Feld nur, wenn du die Capability nutzt, die es gated.
   });
   ```
 
-  `parseSqlTablesDeclaration` steckt in `@idaria/plugin-api` 1.137.0, das erst
-  auf npm liegt, wenn der idaria-Core-Release mit ADR-0426 veröffentlicht ist;
-  hebe dann die devDependency (und `compat.core`) an.
+  `parseSqlTablesDeclaration` ist ein Export von `@idaria/plugin-api`.
 - **`permissions.memory.person_paths`** — Dateien oder Ordner je Person in
   deinen eigenen Memory-Bäumen, die ein User-Purge löscht, z. B.
   `["pairings/{channel_user_id}.json"]`. Eine Vorlage beginnt mit einem deiner
@@ -476,7 +473,7 @@ Regeln:
 
 Bevor er bundlet, prüft der Build die SDK-Untergrenze: Die exakte
 `@idaria/plugin-api`-devDependency muss der Untergrenze von `compat.core`
-entsprechen. Ein Versionsbereich (`^1.120.0`) als devDependency, ein
+entsprechen. Ein Versionsbereich (`^2.0.0`) als devDependency, ein
 `compat.core` ohne führendes `>=x.y.z` oder zwei verschiedene Versionen
 stoppen den Build mit einer Fehlermeldung, die beide nennt.
 
@@ -518,7 +515,7 @@ halten) — und baue neu; der ZIP-Name (`out/<id>-<version>.zip`) ändert sich m
       eines `public_paths`-Eintrags.
 - [ ] Daten, die nur manche sehen dürfen, haben einen Zugriffsbereich in
       `permissions.access_scopes`, werden nur mit vorhandenem `ctx.accessScopes`
-      mit `scope`/`accessScope` registriert, und `compat.core` ist `>=1.135.0`.
+      mit `scope`/`accessScope` registriert, und `compat.core` ist `>=2.0.0`.
 - [ ] Jeder Name für `ctx.services.get`/`getOptional` steht unter
       `requires`/`optional_requires`.
 - [ ] `npm run typecheck` sauber, `npm run build` erzeugt die ZIP.

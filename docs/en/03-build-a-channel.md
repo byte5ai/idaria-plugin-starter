@@ -48,7 +48,7 @@ import {
 
 const turn: IncomingTurn = {
   channelId: ctx.agentId,
-  conversationId: body.conversationId ?? 'default',
+  chatId: body.chatId ?? 'default',
   text: body.text,
   userRef: { kind: 'custom', id: body.userId ?? 'anonymous' },
 };
@@ -85,7 +85,7 @@ channel **MUST drop** it rather than forward the sentinel to the user:
 
 ```ts
 if (answer === NO_REPLY_SENTINEL || isNoReply({ text: answer })) {
-  core.log('info', 'dropping no-reply turn', { conversationId: turn.conversationId });
+  core.log('info', 'dropping no-reply turn', { chatId: turn.chatId });
   return; // send nothing to the user (e.g. respond HTTP 204)
 }
 res.json({ reply: answer });
@@ -110,8 +110,8 @@ import { resolveChatAgentForChannel } from '@idaria/channel-sdk';
 
 // channelType is constant for the plugin; channelKey is the chat the
 // administrator bound in the dashboard.
-const agent = resolveChatAgentForChannel(ctx, 'teams', conversationId);
-if (!agent) throw new Error('orchestrator unavailable');
+const agent = resolveChatAgentForChannel(ctx, 'teams', chatId);
+if (!agent) throw new Error('agent runtime unavailable');
 const semantic = await agent.chat({ userMessage: turn.text /* …, sessionScope, userId */ });
 ```
 
@@ -253,7 +253,7 @@ Upload, fill setup, grant the public path `/api/example-channel/webhook`,
 then exercise the webhook:
 
 ```bash
-BODY='{ "text": "hello", "conversationId": "c1", "userId": "u1" }'
+BODY='{ "text": "hello", "chatId": "c1", "userId": "u1" }'
 SIG="sha256=$(printf '%s' "$BODY" | openssl dgst -sha256 -hmac "$SIGNING_SECRET" | sed 's/^.* //')"
 curl -X POST https://<host>/api/example-channel/webhook \
   -H 'content-type: application/json' \

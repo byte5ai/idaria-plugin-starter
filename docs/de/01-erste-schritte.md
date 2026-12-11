@@ -71,8 +71,8 @@ Deklarationen von
 ## Welche Art Plugin du baust
 
 Ein Plugin ist nur die Lieferform; `identity.kind` sagt, was es liefert:
-`integration`, `tool`, `skill`, `channel`, `model`, `archetype`,
-`system-module` oder `agent-template`. Die Kinds `agent` und `extension` gibt es
+`integration`, `tool`, `skill`, `channel`, `model`, `blueprint`,
+`system-function` oder `agent-template`. Die Kinds `agent` und `extension` gibt es
 nicht mehr, der Kernel lehnt ein Paket ab, das eines davon deklariert: Ein Plugin hat weder Persönlichkeit noch eigene Modell-Schleife, es
 liefert Tools, und der Agent spricht. Siehe
 [02](./02-capability-plugin-bauen.md#was-ein-plugin-ist-und-was-nicht).
@@ -80,12 +80,12 @@ liefert Tools, und der Agent spricht. Siehe
 ## Gegen welche idaria-Version du baust
 
 `@idaria/plugin-api` ist der Vertrag zwischen deinem Plugin und dem Host. Er
-ist nach SemVer versioniert und wächst innerhalb von 1.x nur. Es liegt auf npm,
+ist nach SemVer versioniert und wächst innerhalb von 2.x nur. Es liegt auf npm,
 und jedes Beispiel pinnt es als **exakte** `devDependency` (dieses Repo:
-**`@idaria/plugin-api` 1.135.0** im Tool-Beispiel, das Zugriffsbereiche
-nutzt, und **1.120.0** plus **`@idaria/channel-sdk` 0.3.28** im Channel). Das Paket bringt sein `CHANGELOG.md` mit;
+**`@idaria/plugin-api` 2.0.0** in beiden Beispielen, dazu
+**`@idaria/channel-sdk` 0.5.0** im Channel). Das Paket bringt sein `CHANGELOG.md` mit;
 die Quelle ist
-[`middleware/packages/plugin-api/CHANGELOG.md`](https://github.com/byte5ai/idaria/blob/main/middleware/packages/plugin-api/CHANGELOG.md)
+[`kernel/packages/plugin-api/CHANGELOG.md`](https://github.com/byte5ai/idaria/blob/main/kernel/packages/plugin-api/CHANGELOG.md)
 im idaria-Repo.
 
 Die SDK-Pakete dienen nur zum Kompilieren und Testen. Der Build hält sie
@@ -100,18 +100,18 @@ außerhalb davon ab (`package.incompatible_core` / `install.incompatible_core`).
 `@idaria/plugin-api`-devDependency** (ADR 0405 im idaria-Repo). Dein Plugin
 kompiliert damit gegen den ältesten Host, den es zu unterstützen verspricht, und
 kann keinen Export nutzen, der diesem Host fehlt. `npm run build` prüft das und
-bricht ab bei einer Abweichung, bei einem Versionsbereich (`^1.120.0`) als
+bricht ab bei einer Abweichung, bei einem Versionsbereich (`^2.0.0`) als
 devDependency oder bei einem `compat.core`, das nicht mit `>=x.y.z` beginnt.
-Der Channel nutzt `"1.120.0"` und `">=1.120.0 <2.0"` (1.120.0 ist die erste
-plugin-api-Version auf npm), das Tool-Beispiel `"1.135.0"` und
-`">=1.135.0 <2.0"` (der erste Host, der Zugriffsbereiche durchsetzt).
+Beide Beispiele nutzen `"2.0.0"` und `">=2.0.0 <3.0"`. plugin-api 2.0.0 hat
+die Code-Namen von 1.x ohne Alias auf das Produkt-Glossar umbenannt; ein Host
+mit plugin-api 2.x lehnt deshalb ein Paket ab, dessen Bereich 2.x nicht zulässt.
 
 Für eine neuere API hebst du beides in einer Änderung an, zum Beispiel auf
-1.125.0:
+2.3.0:
 
 ```bash
-npm install -D -E -w examples/tool-plugin @idaria/plugin-api@1.125.0
-# dann in examples/tool-plugin/manifest.yaml:  core: ">=1.125.0 <2.0"
+npm install -D -E -w examples/tool-plugin @idaria/plugin-api@2.3.0
+# dann in examples/tool-plugin/manifest.yaml:  core: ">=2.3.0 <3.0"
 npm run typecheck && npm run build
 ```
 

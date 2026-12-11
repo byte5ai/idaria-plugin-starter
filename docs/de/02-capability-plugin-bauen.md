@@ -20,13 +20,13 @@ Ein Plugin ist nur die Lieferform. Sein Manifest-`identity.kind` ist einer von:
 | `skill` | Ein wiederverwendbares Vorgehen, dem ein Agent folgen kann. |
 | `channel` | Eine Oberfläche, die Nutzer-Nachrichten rein- und Antworten rausroutet ([03](./03-channel-bauen.md)). |
 | `model` | Ein Modell-, Embedding- oder Transkriptions-Provider; nur das Modell-Gateway des Kernels ruft ihn auf. |
-| `archetype` | Ein Blueprint: eine Art von Agent (wie sich ein Agent verhält), im Agent Builder wählbar. |
-| `system-module` | Eine Systemfunktion: Infrastruktur von idaria selbst. |
+| `blueprint` | Ein Blueprint: eine Art von Agent (wie sich ein Agent verhält), im Agent Builder wählbar. |
+| `system-function` | Eine Systemfunktion: Infrastruktur von idaria selbst. |
 | `agent-template` | Nur Vorlagen (siehe unten), keine Tools. |
 
 `agent` und `extension` gibt es **nicht mehr** (`provider` und `ui` sind
 ebenfalls ausgemusterte Namen). Was früher eine `extension` war, deklariert
-`system-module`, oder `model`, wenn es ein Modell-Provider ist. Ein
+`system-function`, oder `model`, wenn es ein Modell-Provider ist. Ein
 früheres `agent`-Plugin wird zu einem `tool`- oder `integration`-Plugin plus
 Agent-Vorlage. Der Kernel lehnt ein Paket, das noch ein entferntes Kind
 deklariert, beim Upload und bei der Installation ab und führt ein bereits
@@ -36,8 +36,8 @@ installiertes nicht aus.
 Modell-Schleife. Der Kernel lehnt ein Manifest mit `persona`, `speaker`,
 `personality` oder `system_prompt` ab, ebenso einen `skills`-Eintrag mit
 `kind: prompt_partial` und eine `AGENT.md` (`AGENT.md` ist nur beim Kind
-`agent-template` erlaubt). Es gibt kein `ctx.subAgent` und kein Toolkit-Objekt
-als Rückgabe von `activate`. Ein Plugin hat auch keine Chat-Erinnerung;
+`agent-template` erlaubt). Ein Plugin startet keinen
+eigenen Agenten und gibt aus `activate` kein Toolkit-Objekt zurück. Ein Plugin hat auch keine Chat-Erinnerung;
 eigener technischer Zustand ist in Ordnung.
 
 Was früher Persönlichkeits-Text war, geht an zwei Stellen hin:
@@ -57,7 +57,7 @@ nichts. Liefere je eine Vorlage pro Sprache:
 ```yaml
 agent_templates:
   - id: "greeter"                 # ^[a-z][a-z0-9-]{0,62}$, eindeutig im Paket
-    archetype: "standard"         # optional
+    blueprint: "standard"         # optional
     name: "Begrüßer"              # <= 120
     short_description: "…"        # <= 80
     long_description: "…"         # <= 4000
@@ -65,7 +65,7 @@ agent_templates:
       Du bist ein herzlicher, knapper Begrüßer. …
     language: "de"                # BCP 47
     verbosity: "brief"            # tldr | brief | standard | detailed | max (optional)
-    persona:                      # optional: Achsen des Agent Builders, 0-100
+    personality:                      # optional: Achsen des Agent Builders, 0-100
       axes: { warmth: 70, conciseness: 80 }
     capabilities: ["@acme/tool-hello"]   # nur Vorschläge
 ```
@@ -243,9 +243,8 @@ export async function verifyConnection(ctx: PluginContext): Promise<PluginConnec
 `rejected` färbt das Plugin rot **und** entzieht ihm seine Tools. Der Host
 nimmt es deshalb nur mit einem `cause` an (`http_401`, `http_403_auth`,
 `protocol_auth_failure`); ohne wird es zu `inconclusive` herabgestuft.
-`classifyHttpAuthFailure` und `PluginConnectionVerdict` gibt es ab plugin-api
-1.35.0, also in jeder Version auf npm (ab 1.120.0); `@idaria/plugin-api`-
-devDependency und Untergrenze von `compat.core` bleiben wie immer gleich (siehe
+`classifyHttpAuthFailure` und `PluginConnectionVerdict` exportiert die
+plugin-api; `@idaria/plugin-api`-devDependency und Untergrenze von `compat.core` bleiben wie immer gleich (siehe
 [01](./01-erste-schritte.md#gegen-welche-idaria-version-du-baust)).
 
 Probleme, die du später bemerkst (ein Key wird im Betrieb widerrufen), meldest
@@ -441,7 +440,7 @@ werfen `GraphServiceRefusedError` aus `@idaria/plugin-api`. Der Fehler trägt
 ### `memoryStore@1` erreicht kein privates Gedächtnis
 
 Das begrenzte `memoryStore@1` erreicht nie die privaten `/memories`-Bäume
-(`orchestrators`, `agents`, `contexts`, `sessions`, `chat-sessions`,
+(`private`, `agents`, `contexts`, `sessions`, `chat-sessions`,
 `ui-prefs`, `_plugin-trees`) und keine losen Dateien an der Wurzel, weder
 innerhalb noch außerhalb eines Turns. Ein abgelehnter Pfad wirft
 `MemoryPathError`, nicht `GraphServiceRefusedError`. Ein Plugin liest `core`
@@ -528,8 +527,7 @@ ctx.uiRoutes.register({ routeId: 'greetings', path: '/teams/greetings', title: '
 
 ```yaml
 compat:
-  core: ">=1.135.0 <2.0"     # = @idaria/plugin-api-devDependency; Teams-SSO allein braucht 1.51.0,
-                             #   Zugriffsbereiche (unten) 1.135.0
+  core: ">=2.0.0 <3.0"       # = @idaria/plugin-api-devDependency
 permissions:
   public_paths:
     - "/p/tool-hello/teams"
@@ -608,8 +606,7 @@ Channel-Beispiel; siehe [03 · Channel bauen](./03-channel-bauen.md#eingang-die-
 Manche Daten sind nur für einen Teil der Organisation: Personaldaten, Inhalte
 einer Moderation, Zahlen einer Abteilung. Ein Plugin führt dafür keine
 Personenlisten. Es **benennt, was geschützt werden muss**, der Administrator
-**bindet es an Personen und Gruppen**, und der Kernel **prüft** (ADR 0424,
-plugin-api 1.135.0, idaria core v0.302.0 oder neuer).
+**bindet es an Personen und Gruppen**, und der Kernel **prüft** (ADR 0424).
 
 **1. Scope deklarieren** in `permissions.access_scopes`: eine `id`
 (kleingeschriebene, durch Punkte getrennte Segmente, höchstens 64 Zeichen),
@@ -640,10 +637,8 @@ if (ctx.accessScopes) {
 - **Ein Feature-Test:** `ctx.accessScopes` gibt es nur auf einem Host, der
   Scopes an Routen **und** Tools prüft. Ohne ihn registrierst du für diese
   Daten nichts (das Beispiel behält `hello_say` und lässt `hello_stats` und die
-  Seite weg): Ein Host vor plugin-api 1.126.0 ignoriert `scope` und
-  `accessScope` und würde die Daten allen ausliefern; ein Host von 1.126.0 bis
-  1.134.x lehnt die Registrierung ab, die Aktivierung scheitert.
-  `compat.core` (und die plugin-api-devDependency) auf `>=1.135.0` anheben.
+  Seite weg). Jeder Host mit plugin-api 2.x hat es; der Test kostet eine
+  Zeile und hält die Daten geschlossen, falls sich das je ändert.
 - **Routen:** `scope` nur mit `auth: 'session'` oder `'teams-sso'`, nie mit
   `'public'`, `'custom'` oder `body: 'raw'`; für einen Scope, den das Manifest
   nicht deklariert, wirft die Registrierung. Der Kernel prüft nach der

@@ -11,7 +11,7 @@ schema_version: "1"            # required
 identity:
   id: "@you/your-plugin"       # required; reverse-DNS, == package.json "name"
   kind: "tool"                 # integration | tool | skill | channel | model |
-                               # archetype | system-module | agent-template
+                               # blueprint | system-function | agent-template
                                # ("agent" and "extension" are refused)
   domain: "your-domain"        # short routing/grouping key
   name: "Your Plugin"          # display name
@@ -27,10 +27,10 @@ identity:
   categories: ["examples"]     # optional store facets
 
 compat:
-  core: ">=1.120.0 <2.0"       # range of the HOST's @idaria/plugin-api version;
-                               # checked at upload and install (default ">=1.0 <2.0").
+  core: ">=2.0.0 <3.0"       # range of the HOST's @idaria/plugin-api version;
+                               # checked at upload and install (default ">=2.0 <3.0").
                                # Lower bound = exact @idaria/plugin-api devDependency
-                               # (npm run build checks it); npm starts at 1.120.0
+                               # (npm run build checks it)
   node: ">=20"                 # optional
 
 depends_on: []                 # plugin ids that must be installed first; their
@@ -134,8 +134,8 @@ agent_templates:               # inactive presets for the Agent Builder (the job
     instructions: "…"          # <= 20000
     language: "en"             # BCP 47
     capabilities: ["@you/your-plugin"]   # suggestions only
-    # optional: archetype, verbosity (tldr|brief|standard|detailed|max),
-    #           persona: { axes: { warmth: 60 } }  — strict: unknown fields reject
+    # optional: blueprint, verbosity (tldr|brief|standard|detailed|max),
+    #           personality: { axes: { warmth: 60 } }  — strict: unknown fields reject
 
 jobs:                          # scheduled background jobs; needs the host
   - name: "weekly-digest"      #   scheduler. Also guards ctx.jobs.register.
@@ -180,12 +180,12 @@ channel:
 | `skill` | A reusable procedure an agent can follow. |
 | `channel` | A surface that routes user messages in and replies out. |
 | `model` | A model, embeddings or transcription provider; only the kernel's model gateway calls it. |
-| `archetype` | A blueprint: a kind of agent, selectable in the Agent Builder. |
-| `system-module` | A system function: infrastructure of idaria itself. |
+| `blueprint` | A blueprint: a kind of agent, selectable in the Agent Builder. |
+| `system-function` | A system function: infrastructure of idaria itself. |
 | `agent-template` | Only agent templates, no tools. |
 
 `agent` and `extension` are gone: the kernel refuses a package that declares
-one. What used to be an `extension` declares `system-module` (or `model` when
+one. What used to be an `extension` declares `system-function` (or `model` when
 it is a model provider); a former `agent` plugin is a `tool` or `integration`
 plugin plus an agent template.
 
@@ -216,7 +216,7 @@ field only when you use the capability it gates.
   build` fails otherwise (ADR 0405). To use an API added later (each addition
   is listed in the package's `CHANGELOG.md`), raise both together, see
   [01](./01-getting-started.md#which-idaria-version-you-build-against). Keep
-  `<2.0`. Without `compat` the host assumes `">=1.0 <2.0"`, but the build
+  `<3.0`. Without `compat` the host assumes `">=2.0 <3.0"`, but the build
   check needs the lower bound spelled out.
 - **`depends_on`** — concrete plugin ids. Installing is refused until they are
   installed, and your `ctx.secrets` / `ctx.config` resolve through their
@@ -239,7 +239,7 @@ field only when you use the capability it gates.
   entry in the install dialog or on the store page; ungranted, it is not
   served. See [Pages and Teams tabs](./02-build-a-capability-plugin.md#pages-and-teams-tabs).
 - **`permissions.access_scopes`** — data only some people may see (ADR 0424,
-  plugin-api 1.135.0): a list of `{ id, label, reason }`, at most 16. The
+  ): a list of `{ id, label, reason }`, at most 16. The
   plugin registers routes with `{ scope }` and tools with `{ accessScope }`;
   the administrator binds each scope to people and groups on the plugin page;
   administrators hold every scope. See
@@ -258,8 +258,7 @@ field only when you use the capability it gates.
   it; another plugin gets `MemoryPathError`. Every plugin reads `core` and
   the `_*` trees and changes neither (idaria ADR-0256).
 - **`permissions.sql.tables`** — the tables you own and what a user purge does
-  with a person's rows in them (idaria ADR-0426, `@idaria/plugin-api` >= 1.137.0;
-  an older host ignores the key). List **every** table, also those without
+  with a person's rows in them (idaria ADR-0426). List **every** table, also those without
   person data (`person: none`); a table with data and no entry is reported
   to the administrator as "holds data this purge cannot reach". Per table:
   `person.keys` (`column`, optional `json_path` for a value inside jsonb, and a
@@ -320,9 +319,7 @@ field only when you use the capability it gates.
   });
   ```
 
-  `parseSqlTablesDeclaration` ships with `@idaria/plugin-api` 1.137.0, which is
-  not on npm until the idaria core release that contains ADR-0426 is
-  published; raise the devDependency (and `compat.core`) then.
+  `parseSqlTablesDeclaration` is an export of `@idaria/plugin-api`.
 - **`permissions.memory.person_paths`** — per-person files or folders in your
   own memory trees that a user purge deletes, e.g.
   `["pairings/{channel_user_id}.json"]`. A template starts with one of your
@@ -454,7 +451,7 @@ Rules:
 
 Before it bundles, the build checks the SDK floor: the exact
 `@idaria/plugin-api` devDependency must equal the lower bound of
-`compat.core`. A version range (`^1.120.0`) as devDependency, a `compat.core`
+`compat.core`. A version range (`^2.0.0`) as devDependency, a `compat.core`
 without a leading `>=x.y.z`, or two different versions stop the build with an
 error that names both.
 
@@ -495,7 +492,7 @@ ZIP name (`out/<id>-<version>.zip`) changes with it.
       `public_paths` entry.
 - [ ] Data only some people may see has an access scope in
       `permissions.access_scopes`, is registered with `scope`/`accessScope`
-      only when `ctx.accessScopes` exists, and `compat.core` is `>=1.135.0`.
+      only when `ctx.accessScopes` exists, and `compat.core` is `>=2.0.0`.
 - [ ] Every name you pass to `ctx.services.get`/`getOptional` is under
       `requires`/`optional_requires`.
 - [ ] `npm run typecheck` clean, `npm run build` produces the ZIP.

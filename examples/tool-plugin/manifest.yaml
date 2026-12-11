@@ -12,7 +12,7 @@ schema_version: "1"
 
 identity:
   id: "@acme/tool-hello"             # MUST equal package.json "name"
-  kind: "tool"                       # integration | tool | skill | channel | model | archetype | system-module | agent-template
+  kind: "tool"                       # integration | tool | skill | channel | model | blueprint | system-function | agent-template
   domain: "hello"
   name: "Hello Tools"
   version: "0.1.0"                   # MUST equal package.json "version"
@@ -32,11 +32,9 @@ identity:
 # uploaded and when it is installed; outside the range the host refuses the
 # package. The lower bound MUST equal the exact @idaria/plugin-api version in
 # package.json devDependencies; `npm run build` fails otherwise (ADR 0405).
-# To use a newer API, raise both together. (The kinds `tool` etc. and
-# `agent_templates` need at least 1.78.0, `auth: 'teams-sso'` 1.51.0, access
-# scopes at routes and tools with `ctx.accessScopes` 1.135.0.)
+# To use a newer API, raise both together.
 compat:
-  core: ">=1.135.0 <2.0"
+  core: ">=2.0.0 <3.0"
   node: ">=20"
 
 # Other plugins this plugin needs activated first (e.g. the integration whose
@@ -189,7 +187,7 @@ permissions:
 # an unknown field gets the whole manifest rejected.
 agent_templates:
   - id: "greeter"                    # ^[a-z][a-z0-9-]{0,62}$, unique in the package
-    archetype: "standard"            # optional
+    blueprint: "standard"            # optional
     name: "Greeter"                  # <= 120
     short_description: "Greets people warmly and reports how many greetings were served."   # <= 80
     long_description: >-             # <= 4000
@@ -207,7 +205,7 @@ agent_templates:
       Keep replies to a single friendly sentence.
     language: "en"                   # BCP 47
     verbosity: "brief"               # tldr | brief | standard | detailed | max (optional)
-    persona:                         # optional: Agent Builder axes, 0-100
+    personality:                         # optional: Agent Builder axes, 0-100
       axes:
         warmth: 70
         conciseness: 80
@@ -215,7 +213,7 @@ agent_templates:
       - "@acme/tool-hello"
 
   - id: "greeter-de"
-    archetype: "standard"
+    blueprint: "standard"
     name: "Begrüßer"
     short_description: "Begrüßt Menschen herzlich und nennt, wie viele Begrüßungen es gab."
     long_description: >-
@@ -233,7 +231,7 @@ agent_templates:
       Antworte in einem einzigen freundlichen Satz.
     language: "de"
     verbosity: "brief"
-    persona:
+    personality:
       axes:
         warmth: 70
         conciseness: 80
