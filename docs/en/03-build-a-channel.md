@@ -201,7 +201,7 @@ admin_ui_path: "/api/example-channel/admin/index.html"
 ctx.routes.register('/api/example-channel/admin', createAdminRouter({ ... }), { auth: 'session' });
 ```
 
-The web UI renders that path in an iframe for signed-in administrators, so it
+idaria Admin renders that path in an iframe for signed-in administrators, so it
 stays a `'session'` route. Use **relative** `fetch()` URLs in the page (the
 iframe is served through a `/bot-api` rewrite), answer every JSON endpoint as
 `{ ok: true, … }` / `{ ok: false, error }`, expose a small `/api/status`
@@ -246,7 +246,7 @@ npm run build -w examples/channel
 > **Document the bot setup.** A channel almost always needs the administrator to
 > create a bot/app on the provider first (token, webhook secret, invite). Put
 > those steps in a localized `setup.guide` in your manifest — it renders on the
-> Hub page and next to the install form. See
+> idaria Hub page and next to the install form. See
 > [Manifest & packaging](./04-manifest-and-packaging.md).
 
 Upload, fill setup, grant the public path `/api/example-channel/webhook`,

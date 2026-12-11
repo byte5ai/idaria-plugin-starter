@@ -5,7 +5,7 @@
 ### Build your own [idaria](https://idaria.ai) plugin or channel, and package it into an uploadable ZIP with one command.
 
 A ready-to-fork template with two working examples and a build script that turns
-your code into the ZIP the idaria admin UI accepts. Clone it, fill in your logic,
+your code into the ZIP idaria Admin accepts. Clone it, fill in your logic,
 ship it.
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-black.svg)](./LICENSE)
@@ -25,7 +25,7 @@ the host loads, configures and sandboxes at runtime. A plugin is only the
 delivery form; agents are built in the Agent Builder and receive the tools of
 the plugins an administrator grants them. This repository is a ready-to-fork
 template with two working examples and a build script that turns your code into
-the ZIP the idaria admin UI accepts.
+the ZIP idaria Admin accepts.
 
 ---
 
@@ -97,9 +97,9 @@ npm run typecheck
 npm run build
 ```
 
-Then open the idaria **admin UI → Store → Upload** and drop the ZIP in.
+Then open **idaria Admin → Store → Upload** and drop the ZIP in.
 
-> ℹ️ Two ways to ship a plugin. Upload the ZIP in the admin UI, or publish it to
+> ℹ️ Two ways to ship a plugin. Upload the ZIP in idaria Admin, or publish it to
 > the **idaria Hub** at [hub.idaria.ai](https://hub.idaria.ai) and install it
 > from there on any host. The ZIP you build here is exactly what both accept.
 

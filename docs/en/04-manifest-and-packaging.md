@@ -368,7 +368,7 @@ field only when you use the capability it gates.
   the host's shared connection pool, the scan-verdict dispatch guard, and a
   per-plugin call audit log. `servers_hint` is an optional list of server ids
   the plugin expects, purely informational for the administrator's grant UI — it
-  does not itself grant access. Guard with `if (ctx.mcp)`: a Hub plugin may
+  does not itself grant access. Guard with `if (ctx.mcp)`: a plugin from the idaria Hub may
   land on an older core that lacks this accessor entirely.
 - **`permissions.network.web_scanner` / `audit_mode`** — opt into the web-scanner
   surface; `audit_mode` is `single-host | allowlist | public-web`.
@@ -415,7 +415,7 @@ field only when you use the capability it gates.
 ### `setup.guide` — third-party setup instructions
 
 `setup.guide` is an **optional** localized markdown guide that renders
-automatically on your plugin's Hub page and in the idaria store, next to the
+automatically on your plugin's idaria Hub page and in the idaria store, next to the
 install form. Use it to explain what the administrator must do **outside** idaria —
 create a Discord bot, register an Azure AD app, get an API key. It is keyed by
 locale (`en`, `de`, …); ship at least `en`. Markdown supports headings, ordered
@@ -460,7 +460,7 @@ error that names both.
 
 ## Uploading
 
-In the idaria admin UI, go to *Store*, open the local tab and drop the ZIP
+In idaria Admin, go to *Store*, open the local tab and drop the ZIP
 into the upload area. The host validates the manifest, checks `compat.core`
 against its plugin-api version, checks for missing host peers, and registers
 the plugin; *Install* then renders the setup form and asks for the grants your
@@ -469,8 +469,8 @@ manifest requests (public paths, SQL, …).
 **The idaria Hub** at [hub.idaria.ai](https://hub.idaria.ai) is the public
 plugin source. Every idaria host lists it under *Store → Hub* and installs from it
 after checking the ZIP's `sha256`. Publishing (`POST /api/publish`) needs the
-Hub's publish token, which the Hub operator holds; without it, hand the ZIP
-over directly. The ZIP you build here is exactly the artefact the Hub accepts.
+idaria Hub's publish token, which its operator holds; without it, hand the ZIP
+over directly. The ZIP you build here is exactly the artefact the idaria Hub accepts.
 
 ## Versioning
 

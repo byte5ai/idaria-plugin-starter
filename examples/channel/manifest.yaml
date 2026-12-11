@@ -40,7 +40,7 @@ lifecycle:
   entry: "dist/plugin.js"            # the module that exports activate(ctx, core)
 
 setup:
-  # `guide` (OPTIONAL) — localized markdown shown on the Hub page and in the
+  # `guide` (OPTIONAL) — localized markdown shown on the idaria Hub page and in the
   # idaria store. For a channel, walk the administrator through creating the bot/app
   # on the provider and wiring the webhook. Keys are locales (`en`, `de`, …).
   guide:
@@ -106,7 +106,7 @@ permissions:
   filesystem:
     scratch: false
 
-# Generic admin-UI iframe surface rendered by the idaria web UI. Must match the
+# Generic admin-UI iframe surface rendered by idaria Admin. Must match the
 # admin Router prefix mounted in src/plugin.ts.
 admin_ui_path: "/api/example-channel/admin/index.html"
 

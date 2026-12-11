@@ -51,7 +51,7 @@ lifecycle:
 setup:
   # `guide` (OPTIONAL) is a localized markdown installation guide for your
   # plugin's third-party system. Keys are locales (`en`, `de`, …). It renders
-  # automatically on the Hub plugin page and in the idaria store, next to the
+  # automatically on the plugin's idaria Hub page and in the idaria store, next to the
   # install form. Use it to explain steps the administrator must do OUTSIDE idaria
   # (create an account, register an app, get an API key, …). Ship at least
   # `en`; add `de` (and others) when you can. Delete it if there is no external

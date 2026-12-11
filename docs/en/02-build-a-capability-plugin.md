@@ -195,7 +195,7 @@ without naming it. So declare a field yourself only when no parent has it.
 
 > **Tell the administrator how to obtain those values.** For anything they must set
 > up *outside* idaria (create an API key, register an app), add a localized
-> `setup.guide` to the manifest — it renders next to these fields on the Hub
+> `setup.guide` to the manifest — it renders next to these fields on the idaria Hub
 > page and in the store. See [Manifest & packaging](./04-manifest-and-packaging.md).
 
 ## Checking the connection: `verifyConnection`
@@ -480,7 +480,7 @@ ctx.uiRoutes.register({ routeId: 'greetings', path: '/greetings', title: 'Greeti
 Mount pages under `/p/<your id without the @scope/>`. `ctx.uiRoutes.register`
 publishes the page to the catalogue that channel-teams' Hub cards and tab
 configuration read; `path` is relative to that `/p/<slug>` mount. For an entry
-in the administrator web UI's navigation, use `ctx.uiRoutes.registerNav({ navId,
+in the navigation of idaria Admin, use `ctx.uiRoutes.registerNav({ navId,
 label: { en, de }, href })` (or `pluginUi: true` for a bundled UI).
 
 ### The same page as a Teams tab
@@ -690,7 +690,7 @@ npm run build -w examples/tool-plugin
 # → examples/tool-plugin/out/acme-tool-hello-0.1.0.zip
 ```
 
-Upload via **admin UI → Store → Upload**, fill the setup form, create an agent
+Upload via **idaria Admin → Store → Upload**, fill the setup form, create an agent
 from the `greeter` template in the Agent Builder (or grant the plugin to an
 existing agent) and prompt it (e.g. *"Say hello to Ada."*). The browser page is at
 `/p/tool-hello/greetings`; the Teams tab needs the

@@ -382,7 +382,7 @@ ein Feld nur, wenn du die Capability nutzt, die es gated.
   Scan-Verdict-Dispatch-Gate und ein Per-Plugin-Call-Audit-Log.
   `servers_hint` ist eine optionale Liste erwarteter Server-Ids, rein
   informativ für die Grant-UI des Administrators — sie gewährt selbst keinen
-  Zugriff. Mit `if (ctx.mcp)` gaten: ein Hub-Plugin kann auf einem älteren
+  Zugriff. Mit `if (ctx.mcp)` gaten: ein Plugin aus dem idaria Hub kann auf einem älteren
   Core landen, dem dieser Accessor komplett fehlt.
 - **`permissions.network.web_scanner` / `audit_mode`** — die Web-Scanner-
   Oberfläche freischalten; `audit_mode` ist `single-host | allowlist | public-web`.
@@ -434,7 +434,7 @@ ein Feld nur, wenn du die Capability nutzt, die es gated.
 ### `setup.guide` — Anleitung für das Drittsystem
 
 `setup.guide` ist eine **optionale** lokalisierte Markdown-Anleitung, die
-automatisch auf der Hub-Seite deines Plugins und im idaria-Store neben dem
+automatisch auf der Seite deines Plugins im idaria Hub und im idaria-Store neben dem
 Install-Formular gerendert wird. Damit erklärst du, was der Administrator **außerhalb**
 von idaria tun muss — einen Discord-Bot anlegen, eine Azure-AD-App registrieren,
 einen API-Key holen. Sie ist nach Locale gekeyt (`en`, `de`, …); liefere
@@ -482,7 +482,7 @@ stoppen den Build mit einer Fehlermeldung, die beide nennt.
 
 ## Hochladen
 
-Im idaria-Admin-UI unter *Store* den lokalen Tab öffnen und die ZIP in die
+In idaria Admin unter *Store* den lokalen Tab öffnen und die ZIP in die
 Upload-Fläche ziehen. Der Host validiert das Manifest, prüft `compat.core`
 gegen seine plugin-api-Version, prüft auf fehlende Host-Peers und registriert
 das Plugin; *Installieren* rendert dann das Setup-Formular und fragt nach den
@@ -491,9 +491,9 @@ Freigaben, die dein Manifest anfordert (öffentliche Pfade, SQL, …).
 **Der idaria Hub** unter [hub.idaria.ai](https://hub.idaria.ai) ist die
 öffentliche Plugin-Quelle. Jeder idaria-Host listet ihn unter *Store → Hub* und
 installiert daraus, nachdem er den `sha256` der ZIP geprüft hat. Das
-Veröffentlichen (`POST /api/publish`) braucht das Publish-Token des Hubs, das
-der Hub-Betreiber hält; ohne Token reichst du die ZIP direkt weiter. Die ZIP,
-die du hier baust, ist genau das Artefakt, das der Hub annimmt.
+Veröffentlichen (`POST /api/publish`) braucht das Publish-Token des idaria Hubs, das
+dessen Betreiber hält; ohne Token reichst du die ZIP direkt weiter. Die ZIP,
+die du hier baust, ist genau das Artefakt, das der idaria Hub annimmt.
 
 ## Versionierung
 

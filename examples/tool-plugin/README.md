@@ -32,7 +32,7 @@ npm run build -w examples/tool-plugin
 # → examples/tool-plugin/out/acme-tool-hello-0.1.0.zip
 ```
 
-Upload that ZIP in the idaria admin UI (**Store → Upload**). It needs a host
+Upload that ZIP in idaria Admin (**Store → Upload**). It needs a host
 whose plugin-api is 1.135.0 or newer (`compat.core`, the first host that
 enforces access scopes). That floor equals the
 exact `@idaria/plugin-api` devDependency in `package.json`; the build fails

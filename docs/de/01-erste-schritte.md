@@ -7,7 +7,7 @@ Diese Seite bringt dich vom frischen Clone zur hochladbaren ZIP.
 - **Node ≥ 20** (das Repo pinnt **22** über `.nvmrc`; führ `nvm use` aus).
 - Das **`zip`**-CLI (auf macOS/Linux vorinstalliert; unter Windows `7z` oder
   PowerShell `Compress-Archive` nutzen und `scripts/build-zip.mjs` anpassen).
-- Zugang zu einem **idaria-Host** mit Admin-UI, um das Gebaute zu installieren.
+- Zugang zu einem **idaria-Host** mit idaria Admin, um das Gebaute zu installieren.
 
 ## Installation
 

@@ -206,7 +206,7 @@ selbst, wenn es kein Parent schon hat.
 > **Sag dem Administrator, wie er an diese Werte kommt.** Für alles, was er
 > *außerhalb* von idaria einrichten muss (API-Key erstellen, App registrieren),
 > ergänze ein lokalisiertes `setup.guide` im Manifest. Es erscheint neben
-> diesen Feldern auf der Hub-Seite und im Store. Siehe
+> diesen Feldern auf der Seite im idaria Hub und im Store. Siehe
 > [Manifest & Packaging](./04-manifest-und-packaging.md).
 
 ## Die Verbindung prüfen: `verifyConnection`
@@ -500,7 +500,7 @@ ctx.uiRoutes.register({ routeId: 'greetings', path: '/greetings', title: 'Greeti
 Hänge Seiten unter `/p/<deine ID ohne @scope/>` ein. `ctx.uiRoutes.register`
 veröffentlicht die Seite im Katalog, den die Hub-Karten und die
 Tab-Konfiguration von channel-teams lesen; `path` ist relativ zu diesem
-`/p/<slug>`-Mount. Für einen Eintrag in der Navigation der Administrator-Weboberfläche
+`/p/<slug>`-Mount. Für einen Eintrag in der Navigation von idaria Admin
 nimm `ctx.uiRoutes.registerNav({ navId, label: { en, de }, href })` (oder
 `pluginUi: true` für eine mitgelieferte UI).
 
@@ -719,7 +719,7 @@ npm run build -w examples/tool-plugin
 # → examples/tool-plugin/out/acme-tool-hello-0.1.0.zip
 ```
 
-Lade sie über **Admin-UI → Store → Upload** hoch, füll das Setup-Formular aus
+Lade sie über **idaria Admin → Store → Upload** hoch, füll das Setup-Formular aus
 leg im Agent Builder einen Agenten aus der Vorlage `greeter-de` an (oder gewähre
 das Plugin einem bestehenden) und sprich ihn an (z.B. *„Sag Hallo zu Ada."*). Die Browser-Seite liegt
 unter `/p/tool-hello/greetings`; der Teams-Tab braucht die Freigabe von

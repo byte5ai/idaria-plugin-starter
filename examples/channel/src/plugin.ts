@@ -169,7 +169,7 @@ export async function activate(ctx: PluginContext, core: CoreApi): Promise<Chann
     body: 'raw',
   });
 
-  // ── Admin UI: status iframe surfaced by the idaria web UI. ──────────────
+  // ── Admin UI: status iframe surfaced by idaria Admin. ───────────────────
   const disposeAdmin = ctx.routes.register(
     ADMIN_PREFIX,
     createAdminRouter({

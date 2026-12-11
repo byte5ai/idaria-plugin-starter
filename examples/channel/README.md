@@ -12,7 +12,7 @@ for a real platform adapter (Discord, Slack, Telegram, …).
 | --- | --- |
 | `manifest.yaml` | Identity, `channel` transport block, install form, permissions, `admin_ui_path`. |
 | `src/plugin.ts` | Exports `activate(ctx, core)`; verifies the `x-signature-256` HMAC, mounts the webhook (`'custom'`) + admin (`'session'`) routes, drives turns via `core.handleTurnStream`. |
-| `src/adminRouter.ts` | The status iframe the web UI renders. |
+| `src/adminRouter.ts` | The status iframe idaria Admin renders. |
 | `assets/icon.svg` | Store icon. |
 
 ## Build a ZIP
@@ -23,7 +23,7 @@ npm run build -w examples/channel
 # → examples/channel/out/acme-channel-webhook-0.1.0.zip
 ```
 
-Upload that ZIP in the idaria admin UI (**Store → Upload**). It needs a host
+Upload that ZIP in idaria Admin (**Store → Upload**). It needs a host
 whose plugin-api is 1.120.0 or newer (`compat.core`). That floor equals the
 exact `@idaria/plugin-api` devDependency in `package.json`; the build fails
 when the two differ. `@idaria/channel-sdk` is pinned exactly as well.

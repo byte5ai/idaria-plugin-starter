@@ -4,7 +4,7 @@
 
 ### Bau dir eigene [idaria](https://idaria.ai)-Plugins und -Channels, und pack sie mit einem Befehl in eine hochladbare ZIP.
 
-Eine fertige Vorlage zum Forken, mit zwei lauffähigen Beispielen und einem Build-Script, das deinen Code in genau die ZIP packt, die das idaria-Admin-UI annimmt. Forken, deine Logik einsetzen, ausliefern.
+Eine fertige Vorlage zum Forken, mit zwei lauffähigen Beispielen und einem Build-Script, das deinen Code in genau die ZIP packt, die idaria Admin annimmt. Forken, deine Logik einsetzen, ausliefern.
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-black.svg)](./LICENSE)
 [![Built for idaria](https://img.shields.io/badge/built%20for-idaria-2496ED.svg)](https://github.com/byte5ai/idaria)
@@ -18,7 +18,7 @@ Eine fertige Vorlage zum Forken, mit zwei lauffähigen Beispielen und einem Buil
 
 ---
 
-idaria ist ein agentisches OS: Jede Fähigkeit, jeder Channel und jedes Modell ist ein **Plugin**, das der Host zur Laufzeit lädt, konfiguriert und sandboxed. Ein Plugin ist nur die Lieferform; Agents entstehen im Agent Builder und bekommen die Tools der Plugins, die ein Administrator ihnen gewährt. Dieses Repo ist eine fertige Vorlage zum Forken, mit zwei lauffähigen Beispielen und einem Build-Script, das deinen Code in genau die ZIP packt, die das idaria-Admin-UI annimmt.
+idaria ist ein agentisches OS: Jede Fähigkeit, jeder Channel und jedes Modell ist ein **Plugin**, das der Host zur Laufzeit lädt, konfiguriert und sandboxed. Ein Plugin ist nur die Lieferform; Agents entstehen im Agent Builder und bekommen die Tools der Plugins, die ein Administrator ihnen gewährt. Dieses Repo ist eine fertige Vorlage zum Forken, mit zwei lauffähigen Beispielen und einem Build-Script, das deinen Code in genau die ZIP packt, die idaria Admin annimmt.
 
 ---
 
@@ -71,9 +71,9 @@ npm run typecheck
 npm run build
 ```
 
-Danach im idaria **Admin-UI -> Store -> Upload** die ZIP reinziehen.
+Danach in **idaria Admin -> Store -> Upload** die ZIP reinziehen.
 
-> ℹ️ Zwei Wege, ein Plugin auszuliefern. Lade die ZIP im Admin-UI hoch, oder
+> ℹ️ Zwei Wege, ein Plugin auszuliefern. Lade die ZIP in idaria Admin hoch, oder
 > veröffentliche sie im **idaria Hub** unter [hub.idaria.ai](https://hub.idaria.ai)
 > und installiere sie von dort auf jedem Host. Die ZIP, die du hier baust, ist
 > genau das, was beide annehmen.
