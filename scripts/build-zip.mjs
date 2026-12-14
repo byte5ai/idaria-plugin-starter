@@ -17,7 +17,9 @@
  *   same — one code path for every plugin kind.
  *
  * Steps:
- *   0) check the SDK floor: devDependencies["@idaria/plugin-api"] (exact)
+ *   0) check that manifest.yaml and package.json name the same plugin in the
+ *      same version (identity.id = name, identity.version = version), then
+ *      the SDK floor: devDependencies["@idaria/plugin-api"] (exact)
  *      must equal the lower bound of manifest compat.core (ADR 0405)
  *   1) empty dist/, then esbuild bundle → dist/plugin.js
  *   2) verify the entry exists
@@ -43,6 +45,7 @@ import { join } from 'node:path';
 
 import { build } from 'esbuild';
 
+import { assertIdentityMatchesPackage } from './lib/manifest-identity.mjs';
 import { assertSdkMatchesCompatFloor } from './lib/sdk-floor.mjs';
 
 const pkgRoot = process.cwd();
@@ -56,7 +59,10 @@ if (!pkg.name || !pkg.version) {
   throw new Error('package.json: "name" and "version" are required');
 }
 
-// --- 0) SDK floor ----------------------------------------------------------
+// --- 0) identity and SDK floor ---------------------------------------------
+// The host refuses a ZIP whose package.json and manifest.yaml disagree on id
+// or version (package.id_mismatch, package.version_mismatch).
+//
 // The plugin compiles against the exact @idaria/plugin-api devDependency; the
 // host accepts it from the compat.core lower bound on. Both must be the same
 // version, or the plugin could use an API the oldest accepted host lacks.
@@ -64,7 +70,10 @@ const manifestPath = join(pkgRoot, 'manifest.yaml');
 if (!existsSync(manifestPath)) {
   throw new Error('manifest.yaml not found next to package.json');
 }
-const sdkVersion = assertSdkMatchesCompatFloor(pkg, readFileSync(manifestPath, 'utf8'));
+const manifestText = readFileSync(manifestPath, 'utf8');
+assertIdentityMatchesPackage(pkg, manifestText);
+console.log(`✓ identity: ${pkg.name} ${pkg.version} in manifest.yaml and package.json`);
+const sdkVersion = assertSdkMatchesCompatFloor(pkg, manifestText);
 console.log(`✓ SDK floor: @idaria/plugin-api ${sdkVersion} = compat.core lower bound`);
 
 // --- 1) esbuild bundle -----------------------------------------------------
