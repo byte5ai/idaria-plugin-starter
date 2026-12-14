@@ -53,7 +53,7 @@ Du greifst nie zu Globals wie `process.env` oder rohem `fetch` (der Kernel sandb
 | --- | --- | --- |
 | Ein Secret (Token, Key) | `await ctx.secrets.require('x')` | als `type: secret`-Setup-Feld deklariert |
 | Einen Config-Wert | `ctx.config.get<T>('x')` | als Setup-Feld deklariert |
-| Ein Tool registrieren | `ctx.tools.register(spec, handler, options?)` | immer (Capability-Plugins) |
+| Ein Tool registrieren | `ctx.tools.register(spec, handler, options?)` | immer (Fähigkeits-Plugins) |
 | HTTP-Routen mounten | `ctx.routes.register(prefix, router, { auth, body })` | immer; jedes `auth` außer `'session'` braucht einen freigegebenen `permissions.public_paths`-Eintrag |
 | Eine Seite listen (Teams-Tab, Hub-Karte) | `ctx.uiRoutes.register({ routeId, path, title })` | immer |
 | Ein Status-Badge zeigen | `ctx.status.report({ state, title })` | immer |
@@ -75,7 +75,7 @@ Ein Plugin ist nur die Lieferform; `identity.kind` sagt, was es liefert:
 `system-function` oder `agent-template`. Die Kinds `agent` und `extension` gibt es
 nicht mehr, der Kernel lehnt ein Paket ab, das eines davon deklariert: Ein Plugin hat weder Persönlichkeit noch eigene Modell-Schleife, es
 liefert Tools, und der Agent spricht. Siehe
-[02](./02-capability-plugin-bauen.md#was-ein-plugin-ist-und-was-nicht).
+[02](./02-faehigkeits-plugin-bauen.md#was-ein-plugin-ist-und-was-nicht).
 
 ## Gegen welche idaria-Version du baust
 
@@ -140,6 +140,6 @@ npm run typecheck
 
 ## Weiter
 
-- Tools für Agents → [02 · Capability-Plugin bauen](./02-capability-plugin-bauen.md)
+- Tools für Agents → [02 · Fähigkeits-Plugin bauen](./02-faehigkeits-plugin-bauen.md)
 - Eine Messaging-Oberfläche anbinden → [03 · Channel bauen](./03-channel-bauen.md)
 - Jedes Manifest-Feld + wie der Upload läuft → [04 · Manifest & Packaging](./04-manifest-und-packaging.md)

@@ -163,7 +163,7 @@ fails on a mismatch. To use a newer API, raise both in one change
 | Guide | English | Deutsch |
 | --- | --- | --- |
 | Getting started | [01](./docs/en/01-getting-started.md) | [01](./docs/de/01-erste-schritte.md) |
-| Build a capability plugin | [02](./docs/en/02-build-a-capability-plugin.md) | [02](./docs/de/02-capability-plugin-bauen.md) |
+| Build a capability plugin | [02](./docs/en/02-build-a-capability-plugin.md) | [02](./docs/de/02-faehigkeits-plugin-bauen.md) |
 | Build a channel | [03](./docs/en/03-build-a-channel.md) | [03](./docs/de/03-channel-bauen.md) |
 | Manifest & packaging | [04](./docs/en/04-manifest-and-packaging.md) | [04](./docs/de/04-manifest-und-packaging.md) |
 

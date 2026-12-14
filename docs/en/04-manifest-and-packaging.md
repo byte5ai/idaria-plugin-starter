@@ -235,7 +235,7 @@ field only when you use the capability it gates.
   prefix must lie **beneath** an entry, or `register()` throws. Each entry is
   a plain path of at least two segments (no wildcards, no percent-encoding, at
   most 16 entries), under `/api/plugins/` or under a prefix the plugin
-  registers a router at, never under a core route. The administrator grants each
+  registers a router at, never under a kernel route. The administrator grants each
   entry in the install dialog or on the store page; ungranted, it is not
   served. See [Pages and Teams tabs](./02-build-a-capability-plugin.md#pages-and-teams-tabs).
 - **`permissions.access_scopes`** — data only some people may see (ADR 0424,
@@ -366,7 +366,7 @@ field only when you use the capability it gates.
   per-plugin call audit log. `servers_hint` is an optional list of server ids
   the plugin expects, purely informational for the administrator's grant UI — it
   does not itself grant access. Guard with `if (ctx.mcp)`: a plugin from the idaria Hub may
-  land on an older core that lacks this accessor entirely.
+  land on an older kernel that lacks this accessor entirely.
 - **`permissions.network.web_scanner` / `audit_mode`** — opt into the web-scanner
   surface; `audit_mode` is `single-host | allowlist | public-web`.
 - **`oauth_providers`** *(integrations)* — inert OAuth descriptors the host's
@@ -382,7 +382,7 @@ field only when you use the capability it gates.
   written as `{ en: "…", de: "…" }`. A bare string still loads, but it is read
   as English and shown unchanged in every UI language. `identity.name` stays a
   plain string.
-- **Fields the current core does not act on** — `lifecycle.hooks`,
+- **Fields the current kernel does not act on** — `lifecycle.hooks`,
   `setup.self_test` and `skills[].shareable` are accepted but nothing reads
   them today. To check secrets after install, export `verifyConnection`
   (see [02](./02-build-a-capability-plugin.md#checking-the-connection-verifyconnection)),

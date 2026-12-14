@@ -35,7 +35,7 @@ Das `identity.kind` im Manifest eines Plugins ist einer von:
 | `model` | Ein Modell-, Embedding- oder Transkriptions-Provider; nur das Modell-Gateway des Kernels ruft ihn auf. | |
 | `blueprint` | Ein Blueprint: eine Art von Agent, im Agent Builder wählbar. | |
 | `system-function` | Eine Systemfunktion: Infrastruktur von idaria selbst. | |
-| `agent-template` | Nur Agent-Vorlagen, keine Tools. | |
+| `agent-template` | Nur Agentenvorlagen, keine Tools. | |
 
 `agent` und `extension` sind keine Kinds mehr: Der Kernel lehnt ein Paket ab, das eines davon deklariert (was früher eine `extension` war, deklariert `system-function`, oder `model` für einen Modell-Provider).
 
@@ -108,7 +108,7 @@ idaria-plugin-starter/
 ├── scripts/lib/sdk-floor.mjs    <- Prüfung SDK-Version = compat.core-Untergrenze
 ├── tsconfig.base.json           <- geteilte Compiler-Konfig
 └── examples/
-    ├── tool-plugin/             <- @acme/tool-hello (Kind tool + Agent-Vorlagen)
+    ├── tool-plugin/             <- @acme/tool-hello (Kind tool + Agentenvorlagen)
     └── channel/                 <- @acme/channel-webhook
 ```
 
@@ -125,7 +125,7 @@ Die exakte `@idaria/plugin-api`-devDependency ist **gleich der Untergrenze von `
 | Guide | Deutsch | English |
 | --- | --- | --- |
 | Erste Schritte | [01](./docs/de/01-erste-schritte.md) | [01](./docs/en/01-getting-started.md) |
-| Capability-Plugin bauen | [02](./docs/de/02-capability-plugin-bauen.md) | [02](./docs/en/02-build-a-capability-plugin.md) |
+| Fähigkeits-Plugin bauen | [02](./docs/de/02-faehigkeits-plugin-bauen.md) | [02](./docs/en/02-build-a-capability-plugin.md) |
 | Channel bauen | [03](./docs/de/03-channel-bauen.md) | [03](./docs/en/03-build-a-channel.md) |
 | Manifest & Packaging | [04](./docs/de/04-manifest-und-packaging.md) | [04](./docs/en/04-manifest-and-packaging.md) |
 

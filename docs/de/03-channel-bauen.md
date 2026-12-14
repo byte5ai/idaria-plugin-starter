@@ -2,7 +2,7 @@
 
 Ein **Channel** verbindet eine externe Oberfläche — Discord, Slack, Telegram,
 einen schlichten Webhook — mit den Agenten von idaria. Er empfängt native Events,
-übersetzt sie in die Core-`IncomingTurn`-Form, treibt einen Turn an und rendert
+übersetzt sie in die `IncomingTurn`-Form des Kernels, treibt einen Turn an und rendert
 die Antwort zurück. Das ausgearbeitete Beispiel ist
 [`examples/channel`](../../examples/channel) — `@acme/channel-webhook`.
 
@@ -20,7 +20,7 @@ export async function activate(ctx: PluginContext, core: CoreApi): Promise<Chann
 }
 ```
 
-`ctx` ist derselbe Per-Plugin-Kontext wie bei einem Capability-Plugin (Secrets, Config,
+`ctx` ist derselbe Per-Plugin-Kontext wie bei einem Fähigkeits-Plugin (Secrets, Config,
 Routes). `core` ist die Channel-spezifische API:
 
 | `core`-Methode | Wofür |
@@ -33,7 +33,7 @@ Routes). `core` ist die Channel-spezifische API:
 ## Inbound: natives Event → Turn
 
 Egal welcher Transport — du baust einen `IncomingTurn` und gibst ihn an den
-Core. `handleTurnStream` liefert eine **discriminated union** — branche auf
+Kernel. `handleTurnStream` liefert eine **discriminated union** — branche auf
 `event.type`, sammle `text_delta`-Chunks, entferne, was `text_retract`
 zurücknimmt, und nimm die maßgebliche Antwort aus dem terminalen `done`-Event:
 
@@ -192,7 +192,7 @@ Setz `transport.kind: "websocket"` und **keine** `routes`. Füg das
 Plattform-SDK zu `dependencies` hinzu — esbuild bundlet es automatisch in
 `dist/plugin.js` (siehe [Bundling](#warum-channels-bundlen-müssen)).
 
-## Admin-UI
+## Admin-Seite des Plugins
 
 Deklariere eine iframe-Oberfläche und mounte einen passenden Router:
 

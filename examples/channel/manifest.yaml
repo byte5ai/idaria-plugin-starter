@@ -3,7 +3,7 @@ schema_version: "1"
 # ===========================================================================
 # @acme/channel-webhook — example idaria channel (inbound JSON webhook).
 # A channel ROUTES turns: it receives native events, translates them to the
-# core IncomingTurn shape, drives an agent turn, and renders the answer
+# kernel's IncomingTurn shape, drives an agent turn, and renders the answer
 # back. It has NO capabilities/playbook of its own (those are for capability plugins).
 # ===========================================================================
 
@@ -106,7 +106,7 @@ permissions:
   filesystem:
     scratch: false
 
-# Generic admin-UI iframe surface rendered by idaria Admin. Must match the
+# The plugin's own admin page, an iframe surface rendered by idaria Admin. Must match the
 # admin Router prefix mounted in src/plugin.ts.
 admin_ui_path: "/api/example-channel/admin/index.html"
 

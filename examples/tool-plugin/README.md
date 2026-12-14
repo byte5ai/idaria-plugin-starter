@@ -9,7 +9,7 @@ as the skeleton for your own tools.
 
 A plugin delivers tools; it is **not** an agent. It has no personality, no system
 prompt and no model loop of its own. The administrator grants its tools to an agent
-in the Agent Builder, and the role you would otherwise write into the plugin
+in the Agent Builder, and the job you would otherwise write into the plugin
 ships as an inactive **agent template** (`agent_templates` in the manifest, one
 English and one German).
 
@@ -33,8 +33,8 @@ npm run build -w examples/tool-plugin
 ```
 
 Upload that ZIP in idaria Admin (**Store → Upload**). It needs a host
-whose plugin-api is 2.0.0 or newer (`compat.core`, the first host that
-enforces access scopes). That floor equals the
+whose plugin-api is 2.0.0 or newer (`compat.core`, the first host with the
+glossary names). That floor equals the
 exact `@idaria/plugin-api` devDependency in `package.json`; the build fails
 when the two differ, so raise both together to use a newer API.
 
@@ -68,4 +68,4 @@ tab needs an active `@idaria/channel-teams` and the administrator's grant of the
 public path `/p/tool-hello/teams`.
 
 See [`docs/en/02-build-a-capability-plugin.md`](../../docs/en/02-build-a-capability-plugin.md)
-([DE](../../docs/de/02-capability-plugin-bauen.md)) for the full walkthrough.
+([DE](../../docs/de/02-faehigkeits-plugin-bauen.md)) for the full walkthrough.

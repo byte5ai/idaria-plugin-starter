@@ -22,7 +22,7 @@ export const CHANNEL_ID = '@acme/channel-webhook' as const;
  * administrator has to grant it after install; until then it is not served.
  */
 const WEBHOOK_PREFIX = '/api/example-channel/webhook';
-/** The admin UI stays behind the administrator session (the default). */
+/** The plugin's admin page stays behind the administrator session (the default). */
 const ADMIN_PREFIX = '/api/example-channel/admin';
 
 const SIGNATURE_HEADER = 'x-signature-256';

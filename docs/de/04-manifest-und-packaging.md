@@ -111,7 +111,7 @@ permissions:                   # Least-Privilege; weggelassen = verweigert
   events: { emit: false }                # true → ctx.events.emit deklarierter Events
   mcp: false                             # true, oder { servers_hint: [...] } → ctx.mcp
 
-# ── Capability-Plugins (Kinds tool / integration) ──────────────────────────
+# ── Fähigkeits-Plugins (Kinds tool / integration) ──────────────────────────
 capabilities:                  # ein Eintrag pro registriertem Tool
   - id: "do_thing"             # == der ctx.tools.register-Name, eindeutig je Instanz
     description: "…"
@@ -169,7 +169,7 @@ channel:
   adapters: ["text", "markdown"]               # Outbound-Render-Formen
 ```
 
-> Capability-Plugins deklarieren `capabilities` + `playbook` (+ `agent_templates`);
+> Fähigkeits-Plugins deklarieren `capabilities` + `playbook` (+ `agent_templates`);
 > Channels deklarieren stattdessen den `channel`-Block. Nicht mischen.
 
 ### Kinds
@@ -183,13 +183,13 @@ channel:
 | `model` | Ein Modell-, Embedding- oder Transkriptions-Provider; nur das Modell-Gateway des Kernels ruft ihn auf. |
 | `blueprint` | Ein Blueprint: eine Art von Agent, im Agent Builder wählbar. |
 | `system-function` | Eine Systemfunktion: Infrastruktur von idaria selbst. |
-| `agent-template` | Nur Agent-Vorlagen, keine Tools. |
+| `agent-template` | Nur Agentenvorlagen, keine Tools. |
 
 `agent` und `extension` gibt es nicht mehr: Der Kernel lehnt ein Paket ab, das
 eines davon deklariert. Was früher eine `extension` war, deklariert
 `system-function` (oder `model`, wenn es ein Modell-Provider ist); ein
 früheres `agent`-Plugin ist ein `tool`- oder `integration`-Plugin plus
-Agent-Vorlage.
+Agentenvorlage.
 
 ### Die Grenze (der Kernel lehnt sie beim Upload ab)
 
@@ -242,15 +242,15 @@ ein Feld nur, wenn du die Capability nutzt, die es gated.
   `register()`. Jeder Eintrag ist ein schlichter Pfad mit mindestens zwei
   Segmenten (keine Wildcards, kein Percent-Encoding, höchstens 16 Einträge),
   unter `/api/plugins/` oder unter einem Prefix, an dem das Plugin einen Router
-  registriert, nie unter einer Core-Route. Der Administrator gibt jeden Eintrag im
+  registriert, nie unter einer Kernel-Route. Der Administrator gibt jeden Eintrag im
   Install-Dialog oder auf der Store-Seite frei; ohne Freigabe wird er nicht
-  ausgeliefert. Siehe [Seiten und Teams-Tabs](./02-capability-plugin-bauen.md#seiten-und-teams-tabs).
+  ausgeliefert. Siehe [Seiten und Teams-Tabs](./02-faehigkeits-plugin-bauen.md#seiten-und-teams-tabs).
 - **`permissions.access_scopes`** — Daten, die nur manche sehen dürfen (ADR
   0424): eine Liste aus `{ id, label, reason }`, höchstens
   16. Das Plugin registriert Routen mit `{ scope }` und Tools mit
   `{ accessScope }`; der Administrator bindet jeden Scope auf der Plugin-Seite an
   Personen und Gruppen; Administratoren halten jeden Scope. Siehe
-  [Zugriffsbereiche](./02-capability-plugin-bauen.md#zugriffsbereiche-wer-die-daten-einer-seite-oder-eines-tools-sieht).
+  [Zugriffsbereiche](./02-faehigkeits-plugin-bauen.md#zugriffsbereiche-wer-die-daten-einer-seite-oder-eines-tools-sieht).
 - **`permissions.sql`** — `{ ledger, migrations?, handoff? }`: plugin-eigene
   Tabellen. Der Ledger-Name muss mit `plg_` und deiner bereinigten Plugin-Id
   beginnen. Nach der Freigabe durch den Administrator führt der Host das
@@ -345,12 +345,12 @@ ein Feld nur, wenn du die Capability nutzt, die es gated.
 - **`side_effects`** (je `capabilities`-Eintrag) — `read`, `write` oder
   `none`: `write` ändert ein System, `none` berührt keines. Ein Tool ohne
   Eintrag gilt als `unknown`; deklariere also jedes registrierte Tool.
-- **`agent_templates`** — inaktive Agent-Vorlagen, streng gelesen (ein
+- **`agent_templates`** — inaktive Agentenvorlagen, streng gelesen (ein
   unbekanntes Feld lehnt das Manifest ab). Persönlichkeits-Achsen: `formality`,
   `directness`, `warmth`, `humor`, `sarcasm`, `conciseness`, `proactivity`,
   `autonomy`, `risk_tolerance`, `creativity`, `drama`, `philosophy` (0-100),
   dazu optional `template` und `custom_notes` (<= 2000). Siehe
-  [02](./02-capability-plugin-bauen.md#agent-vorlagen).
+  [02](./02-faehigkeits-plugin-bauen.md#agentenvorlagen).
 - **`permissions.llm`** — `{ models_allowed: [globs], calls_per_invocation (Def
   5), max_tokens_per_call (Def 4096) }`. Stellt `ctx.llm` bereit, den einzigen
   Weg eines Plugins zu einem Modell (der Host zahlt, kein API-Key im Plugin); ein Modell außerhalb der Liste wirft
@@ -364,7 +364,7 @@ ein Feld nur, wenn du die Capability nutzt, die es gated.
   sie schreibt, wie jedes andere System. Die eigenen Namespaces des Kernels
   (`turn`, `session`, `fact`, jede Channel-Art, …) und Werte mit Doppelpunkt
   werden gestrichen (idaria ADR-0167). Siehe
-  [Den Wissensgraph nutzen](./02-capability-plugin-bauen.md#den-wissensgraph-nutzen).
+  [Den Wissensgraph nutzen](./02-faehigkeits-plugin-bauen.md#den-wissensgraph-nutzen).
 - **`permissions.secrets.runtime_write: true`** — erlaubt dem Plugin, Vault-
   Secrets zur Laufzeit zu schreiben (`ctx.secrets.set`), nicht nur
   Install-Zeit-Felder zu lesen.
@@ -380,7 +380,7 @@ ein Feld nur, wenn du die Capability nutzt, die es gated.
   `servers_hint` ist eine optionale Liste erwarteter Server-Ids, rein
   informativ für die Grant-UI des Administrators — sie gewährt selbst keinen
   Zugriff. Mit `if (ctx.mcp)` gaten: ein Plugin aus dem idaria Hub kann auf einem älteren
-  Core landen, dem dieser Accessor komplett fehlt.
+  Kernel landen, dem dieser Accessor komplett fehlt.
 - **`permissions.network.web_scanner` / `audit_mode`** — die Web-Scanner-
   Oberfläche freischalten; `audit_mode` ist `single-host | allowlist | public-web`.
 - **`oauth_providers`** *(Integrationen)* — inerte OAuth-Deskriptoren, die der
@@ -397,11 +397,11 @@ ein Feld nur, wenn du die Capability nutzt, die es gated.
   Labels von Enum-Optionen schreibst du als `{ en: "…", de: "…" }`. Ein nackter
   String lädt weiter, gilt aber als Englisch und erscheint unverändert in jeder
   UI-Sprache. `identity.name` bleibt ein schlichter String.
-- **Felder, die der aktuelle Core nicht auswertet** — `lifecycle.hooks`,
+- **Felder, die der aktuelle Kernel nicht auswertet** — `lifecycle.hooks`,
   `setup.self_test` und `skills[].shareable` werden akzeptiert, aber heute
   liest sie nichts. Um Secrets nach der Installation zu prüfen,
   exportiere `verifyConnection` (siehe
-  [02](./02-capability-plugin-bauen.md#die-verbindung-prüfen-verifyconnection)),
+  [02](./02-faehigkeits-plugin-bauen.md#die-verbindung-prüfen-verifyconnection)),
   der Ersatz für `setup.self_test`.
 - **`lifecycle.uninstall_policy` ist veraltet** (idaria ADR 0425). Der Host
   nimmt das Feld noch an und loggt einen Hinweis, wertet es aber nie aus;
@@ -415,7 +415,7 @@ ein Feld nur, wenn du die Capability nutzt, die es gated.
   Person tut, steht oben unter `permissions.sql.tables` (ADR 0426). Ein
   Neuinstall unter derselben ID fragt den Administrator vorher, ob er behaltene
   Memory-Bäume, Zeilen und Dateien übernimmt oder erst löscht (ADR 0441, ab
-  Core 0.313.0); über vorhandene Tabellen fragt die SQL-Freigabe (ADR 0425).
+  Kernel 0.313.0); über vorhandene Tabellen fragt die SQL-Freigabe (ADR 0425).
   Für Autor:innen heißt das: Memory-Inhalte einer älteren Version lesen
   können. Schreib Migrationen außerdem so, dass sie auch auf Tabellen einer
   früheren Version laufen.
@@ -468,7 +468,7 @@ Regeln:
   die es für schon erzeugt hält; der ZIP fehlt dann ein Modul (das Plugin lädt
   nicht) oder sie enthält Dateien gelöschter Quellen.
 
-- `skills/` ist nur für Daten eines `skill`-Plugins; ein Capability-Plugin
+- `skills/` ist nur für Daten eines `skill`-Plugins; ein Fähigkeits-Plugin
   hat keine Prompt-Partials.
 
 Bevor er bundlet, prüft der Build die SDK-Untergrenze: Die exakte

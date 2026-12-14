@@ -586,7 +586,7 @@ it to people and groups**, and the kernel **checks it** (ADR 0424).
 **1. Declare the scope** in `permissions.access_scopes`: an `id` (lower-case
 dotted segments, at most 64 characters), a `label` and a `reason`, each a
 locale map or a bare string read as English; at most 16 entries. The
-administrator decides on the `reason`, so say what a holder gets to see.
+administrator decides on the `reason`, so say what someone with the scope gets to see.
 
 ```yaml
 permissions:
@@ -648,8 +648,8 @@ if (ctx.accessScopes) {
   services.
 - **Who holds a scope** is the administrator's choice on the plugin page
   (**Access**): people by e-mail address or directory entry, and **groups**
-  (the Conductor groups, managed under Workflows › Groups; "group" is the
-  product term, the code says `role:<key>`). Administrators hold every scope.
+  (the Conductor groups, managed under Workflows › Groups; the code names
+  a group `group:<key>`). Administrators hold every scope.
   A scope nobody is bound to admits administrators only, so after an update
   that adds a scope, bind it right away.
 - A scope protects against callers, not against plugin code: never name people

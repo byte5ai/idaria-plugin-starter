@@ -2,7 +2,7 @@
 
 A **channel** connects an external surface — Discord, Slack, Telegram, a plain
 webhook — to idaria's agents. It receives native events, translates them to
-the core `IncomingTurn` shape, drives a turn, and renders the answer back. The
+the kernel's `IncomingTurn` shape, drives a turn, and renders the answer back. The
 worked example is [`examples/channel`](../../examples/channel) —
 `@acme/channel-webhook`.
 
@@ -189,7 +189,7 @@ Set `transport.kind: "websocket"` and **no** `routes`. Add the platform SDK to
 `dependencies` — esbuild bundles it into `dist/plugin.js` automatically (see
 [bundling](#why-channels-must-bundle)).
 
-## Admin UI
+## The plugin's admin page
 
 Declare an iframe surface and mount a matching router:
 

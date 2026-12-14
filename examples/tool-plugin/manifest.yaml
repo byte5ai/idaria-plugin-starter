@@ -18,7 +18,7 @@ identity:
   version: "0.1.0"                   # MUST equal package.json "version"
   description:                       # locale map; a bare string is read as English
     en: "A minimal example capability plugin with two tools and a page that also works as a Teams tab."
-    de: "Ein minimales Beispiel-Capability-Plugin für idaria mit zwei Tools und einer Seite, die auch als Teams-Tab funktioniert."
+    de: "Ein minimales Beispiel-Fähigkeits-Plugin für idaria mit zwei Tools und einer Seite, die auch als Teams-Tab funktioniert."
   authors:
     - name: "Your Name"
       email: "you@example.com"

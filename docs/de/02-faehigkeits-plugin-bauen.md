@@ -1,6 +1,6 @@
-# 02 · Capability-Plugin bauen
+# 02 · Fähigkeits-Plugin bauen
 
-Ein **Capability-Plugin** liefert **Tools** (Manifest `kind: tool`, oder
+Ein **Fähigkeits-Plugin** liefert **Tools** (Manifest `kind: tool`, oder
 `integration`, wenn es ein System mit eigenen Secrets anbindet). Es
 deklariert sie (`capabilities`) und implementiert sie im Code. Der Administrator
 gewährt das Plugin im Agent Builder einem Agenten, und dieser Agent entscheidet,
@@ -28,7 +28,7 @@ Ein Plugin ist nur die Lieferform. Sein Manifest-`identity.kind` ist einer von:
 ebenfalls ausgemusterte Namen). Was früher eine `extension` war, deklariert
 `system-function`, oder `model`, wenn es ein Modell-Provider ist. Ein
 früheres `agent`-Plugin wird zu einem `tool`- oder `integration`-Plugin plus
-Agent-Vorlage. Der Kernel lehnt ein Paket, das noch ein entferntes Kind
+Agentenvorlage. Der Kernel lehnt ein Paket, das noch ein entferntes Kind
 deklariert, beim Upload und bei der Installation ab und führt ein bereits
 installiertes nicht aus.
 
@@ -45,9 +45,9 @@ Was früher Persönlichkeits-Text war, geht an zwei Stellen hin:
 - **Tool-Wissen** (was ein Tool tut, wann man es nutzt, was es nicht kann)
   steht in der Tool-`description` und in `playbook.when_to_use`.
 - **Die Aufgabe** (wer der Agent ist, wie er arbeitet) steht in einer
-  **Agent-Vorlage**.
+  **Agentenvorlage**.
 
-## Agent-Vorlagen
+## Agentenvorlagen
 
 `agent_templates` ist ein flacher Block inaktiver Vorlagen in `manifest.yaml`.
 Ein Administrator macht daraus im Agent Builder einen Agenten und gewährt dort das
@@ -564,7 +564,7 @@ permissions:
   als späterem Layer (`data.use(check); data.use(pageRouter)`). Dann führt
   jeder Weg, auf dem die Prüfung den Request weitergibt, zu den Seiten, nicht
   nur der Zweig, der einen Nutzer gesehen hat. Aus der Prüfung heraus
-  aufgerufen haben die Seiten genau einen Zugang. Neuere Hosts (Core 0.315.5
+  aufgerufen haben die Seiten genau einen Zugang. Neuere Hosts (Kernel 0.315.5
   und später, ADR 0449 im idaria-Repo) rufen die `'session'`- und
   `'teams-sso'`-Router eines Plugins genauso auf; die Prüfung in deinem
   Router hält das Muster auf jedem Host. Bau jede eigene
@@ -677,7 +677,7 @@ if (ctx.accessScopes) {
 - **Wer einen Scope hält**, entscheidet der Administrator auf der Plugin-Seite
   (**Zugriff**): Personen per E-Mail-Adresse oder Verzeichniseintrag und
   **Gruppen** (die Conductor-Gruppen, gepflegt unter Workflows › Gruppen;
-  „Gruppe“ ist der Produktbegriff, im Code heißt es `role:<key>`).
+  im Code heißt eine Gruppe `group:<key>`).
   Administratoren halten jeden Scope. Ein Scope ohne Bindung lässt nur
   Administratoren durch; nach einem Update, das einen Scope hinzufügt, also
   gleich binden.
@@ -702,10 +702,10 @@ und stoppt keine späteren Ausführungen.
 
 ## Keine Prompt-Partials
 
-Ein Capability-Plugin liefert weder `skills` mit `kind: prompt_partial` noch
+Ein Fähigkeits-Plugin liefert weder `skills` mit `kind: prompt_partial` noch
 eine `AGENT.md`; der Kernel lehnt beides ab. Tool-Wissen gehört in die
 Tool-Beschreibungen und `playbook.when_to_use`, die Aufgabe in
-[`agent_templates`](#agent-vorlagen).
+[`agent_templates`](#agentenvorlagen).
 
 ## Bauen & installieren
 
