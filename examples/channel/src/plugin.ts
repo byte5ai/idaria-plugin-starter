@@ -98,7 +98,7 @@ export async function activate(ctx: PluginContext, core: CoreApi): Promise<Chann
         return;
       }
 
-      // Translate the native payload into the core, channel-agnostic turn.
+      // Translate the native payload into the kernel's channel-agnostic turn.
       //
       // NOTE: this single-tenant example drives the shared agent runtime via
       // `core.handleTurnStream`. A real multi-tenant / direct-agent channel —

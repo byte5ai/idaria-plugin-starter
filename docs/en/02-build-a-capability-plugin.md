@@ -543,7 +543,7 @@ permissions:
   as a later layer (`data.use(check); data.use(pageRouter)`). Then every way
   the check hands the request on leads to the pages, not only the branch that
   saw a user. Called from inside the check, the pages have one way in. Newer
-  hosts (core 0.315.5 and later, ADR 0449 in the idaria repo) run a plugin's
+  hosts (kernel 0.315.5 and later, ADR 0449 in the idaria repo) run a plugin's
   `'session'` and `'teams-sso'` routers the same way; the check in your
   router keeps the pattern on every host. Build any authentication check of
   your own in front of a router like this.

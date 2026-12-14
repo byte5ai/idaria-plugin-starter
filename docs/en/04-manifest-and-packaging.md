@@ -397,7 +397,7 @@ field only when you use the capability it gates.
   delete step does not find them. What the user purge does with a person's
   rows is described under `permissions.sql.tables` above (ADR 0426).
   A reinstall under the same ID first asks the administrator whether to adopt the
-  kept memory trees, rows and files or to delete them first (ADR 0441, core
+  kept memory trees, rows and files or to delete them first (ADR 0441, kernel
   0.313.0 and later); over existing tables the SQL grant asks (ADR 0425).
   For authors: be able to read memory content written by an older version.
   Also write migrations that work on tables an earlier version left behind.
