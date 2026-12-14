@@ -223,7 +223,7 @@ A published version is immutable. To ship a change, release a new version.
 | --- | --- | --- |
 | `hub-url` | `https://registry.idaria.ai` | The Hub that gets the release. |
 | `working-directory` | `.` | Directory to build in. The build has to produce exactly one ZIP below it. |
-| `node-version` | `26` | Node.js version for the build. 26 is the version the idaria kernel runs on. |
+| `node-version` | `22` | Node.js version for the build, the same as in `.nvmrc` and CI. |
 
 To release to your own Hub, set its URL in `.github/workflows/publish.yml`:
 

@@ -39,7 +39,7 @@ on:
       node-version:
         description: Node.js version for the build.
         type: string
-        default: '26'
+        default: '22'
 
 permissions: {}
 

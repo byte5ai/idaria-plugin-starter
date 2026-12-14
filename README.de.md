@@ -155,7 +155,7 @@ Eine veröffentlichte Version ist unveränderlich. Um eine Änderung auszuliefer
 | --- | --- | --- |
 | `hub-url` | `https://registry.idaria.ai` | Der Hub, an den das Release gemeldet wird. |
 | `working-directory` | `.` | Verzeichnis, in dem gebaut wird. Der Build muss darunter genau eine ZIP erzeugen. |
-| `node-version` | `26` | Node.js-Version für den Build. Mit Version 26 läuft der idaria-Kernel. |
+| `node-version` | `22` | Node.js-Version für den Build, dieselbe wie in `.nvmrc` und CI. |
 
 Für deinen eigenen Hub trägst du dessen URL in `.github/workflows/publish.yml` ein:
 
