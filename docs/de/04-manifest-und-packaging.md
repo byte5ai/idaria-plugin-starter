@@ -487,22 +487,38 @@ gegen seine plugin-api-Version, prüft auf fehlende Host-Peers und registriert
 das Plugin; *Installieren* rendert dann das Setup-Formular und fragt nach den
 Freigaben, die dein Manifest anfordert (öffentliche Pfade, SQL, …).
 
+Mit diesem Upload in deine eigene idaria-Instanz probierst du ein Plugin
+während der Entwicklung aus.
+
+## Im Hub veröffentlichen
+
 **Der idaria-Hub** unter [hub.idaria.ai](https://hub.idaria.ai) ist die
 öffentliche Registry. Jeder idaria-Host listet ihn unter *Store → Hub* und
-installiert daraus, nachdem er den `sha256` der ZIP geprüft hat. Das
-Veröffentlichen (`POST /api/publish`) braucht das Publish-Token des Hubs, das
-der Hub-Betreiber hält; ohne Token reichst du die ZIP direkt weiter. Die ZIP,
-die du hier baust, ist genau das Artefakt, das der Hub annimmt.
+installiert daraus, nachdem er den `sha256` der ZIP geprüft hat. Du
+veröffentlichst mit einem Versions-Tag: Verbinde dein Repository einmal im
+Hub und führ dann diesen Befehl aus:
+
+```bash
+npm version minor && git push --follow-tags
+```
+
+Der Workflow `.github/workflows/publish.yml` baut die ZIP, hängt sie an das
+GitHub-Release des Tags und meldet das Release an den Hub. Er braucht kein
+Token. Die einmalige Einrichtung und jeder Schritt stehen im
+[README](../../README.de.md#release).
 
 ## Versionierung
 
-Veröffentlichte Versionen sind **immutable**. Um eine Änderung auszuliefern,
-bump `version` in **beiden** — `package.json` und `manifest.yaml` (gleich
-halten) — und baue neu; der ZIP-Name (`out/<id>-<version>.zip`) ändert sich mit.
+Veröffentlichte Versionen sind **unveränderlich**. Um eine Änderung
+auszuliefern, veröffentlichst du eine neue Version.
+`npm version <patch|minor|major>` schreibt die neue Version ins `package.json`
+und in `identity.version` im `manifest.yaml`, beide bleiben also gleich. Der
+Build bricht ab, wenn sie voneinander abweichen, und der ZIP-Name
+(`out/<id>-<version>.zip`) ändert sich mit der Version.
 
 ## Pre-Flight-Checkliste
 
-- [ ] `identity.id` == `package.json` `name`; `version`s stimmen überein.
+- [ ] `identity.id` == `package.json` `name`; `version`s stimmen überein (der Build prüft beides).
 - [ ] Untergrenze von `compat.core` = exakte `@idaria/plugin-api`-devDependency (der Build prüft das); für eine neuere API beides anheben.
 - [ ] `identity.kind` ist nicht `agent` oder `extension`; keine Persona, kein `prompt_partial`-Skill, keine `AGENT.md`.
 - [ ] `lifecycle.entry: "dist/plugin.js"`.
