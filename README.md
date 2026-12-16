@@ -12,7 +12,7 @@ ship it.
 [![Built for idaria](https://img.shields.io/badge/built%20for-idaria-2496ED.svg)](https://github.com/byte5ai/idaria)
 [![TypeScript](https://img.shields.io/badge/TypeScript-3178C6.svg?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 
-[**Main repo**](https://github.com/byte5ai/idaria) · [**Website**](https://idaria.ai) · [**Plugin hub**](https://hub.idaria.ai) · [**Quickstart**](#quickstart) · [**Docs**](#documentation)
+[**Main repo**](https://github.com/byte5ai/idaria) · [**Website**](https://idaria.ai) · [**Plugin hub**](https://hub.idaria.ai) · [**Quickstart**](#quickstart) · [**Release**](#release) · [**Docs**](#documentation)
 
 🇩🇪 Diese Anleitung gibt es auch [auf Deutsch](./README.de.md).
 
@@ -96,11 +96,11 @@ npm run typecheck
 npm run build
 ```
 
-Then open the idaria **admin UI → Store → Upload** and drop the ZIP in.
-
-> ℹ️ Two ways to ship a plugin. Upload the ZIP in the admin UI, or publish it to
-> the **idaria hub** at [hub.idaria.ai](https://hub.idaria.ai) and install it
-> from there on any host. The ZIP you build here is exactly what both accept.
+To try the plugin while you develop, upload the ZIP into your own idaria
+instance: open **Admin → Plugins → Store**, switch to the local tab and drop
+the ZIP into the upload area. To publish it on the
+[idaria Hub](https://hub.idaria.ai) for every idaria host, see
+[Release](#release).
 
 ---
 
@@ -131,7 +131,10 @@ idaria-plugin-starter/
 ├── README.md / README.de.md     ← you are here
 ├── docs/en/ · docs/de/          ← full guides (bilingual)
 ├── scripts/build-zip.mjs        ← the esbuild→zip build (shared by examples)
+├── scripts/sync-manifest-version.mjs ← `npm version` writes the version into manifest.yaml
 ├── scripts/lib/sdk-floor.mjs    ← SDK version = compat.core floor check
+├── .github/workflows/publish.yml ← runs on a version tag, calls release.yml
+├── .github/workflows/release.yml ← reusable: build, GitHub release, report to the Hub
 ├── tsconfig.base.json           ← shared compiler config
 └── examples/
     ├── tool-plugin/             ← @acme/tool-hello (kind tool + agent templates)
@@ -155,6 +158,91 @@ manifest's `compat.core`** (ADR 0405 in the idaria repo), so a plugin compiles
 against the oldest host it claims to support. `npm run build` checks it and
 fails on a mismatch. To use a newer API, raise both in one change
 ([01 · Getting started](./docs/en/01-getting-started.md#which-idaria-version-you-build-against)).
+
+---
+
+## Release
+
+A repository made from this template releases its plugin with one command:
+
+```bash
+npm version minor && git push --follow-tags
+```
+
+### One-time setup
+
+1. Keep one plugin in the repository. Delete the example you do not build on
+   (`examples/channel` or `examples/tool-plugin`) and run `npm install`, so
+   the lockfile follows. A repository releases one plugin, and `npm version`
+   stops when it finds more than one.
+2. Sign in at the [idaria Hub](https://hub.idaria.ai) and pick your
+   organization.
+3. Open **Account → Plugins** and connect the GitHub repository of your plugin.
+4. The Hub operator approves your organization. Until then the Hub stores
+   your versions and leaves them out of the public index. After the approval
+   they are listed, and you do not have to release again.
+
+You need no token and no repository secret. `.github/workflows/publish.yml`
+comes with the template and works without changes.
+
+### What the command does
+
+`npm version minor` raises the version in the root `package.json`.
+`scripts/sync-manifest-version.mjs` then writes the same version into the
+plugin's `manifest.yaml` (`identity.version`), into the plugin's
+`package.json` and into the lockfile. npm commits these files and tags the
+commit `v<version>`. `git push --follow-tags` pushes the commit and the tag.
+Use `patch`, `minor` or `major`. The root `package.json` still carries the
+version of the template, so name your first version yourself, for example
+`npm version 1.0.0`.
+
+The tag starts `.github/workflows/publish.yml`. It calls the reusable workflow
+[`release.yml`](./.github/workflows/release.yml) of
+`byte5ai/idaria-plugin-starter`, which does the following:
+
+1. It installs with `npm ci` and builds the ZIP with `npm run build`.
+2. It stops unless the build produced exactly one ZIP, and unless the tag
+   (`v1.2.3` or `1.2.3`), `identity.version` in `manifest.yaml` and `version`
+   in `package.json` are equal.
+3. It creates the GitHub release for the tag with generated notes and attaches
+   the ZIP. If the release already exists, it adds the ZIP only when the
+   release has none. A ZIP that is already published is never replaced.
+4. It requests a GitHub OIDC token for the Hub and reports the tag to
+   `POST <hub-url>/api/releases`. The Hub knows the repository from the token,
+   fetches the ZIP from the GitHub release, checks it and stores the version.
+5. It writes the plugin id, the version, the `sha256` and the Hub URL into the
+   job summary and says whether the version is listed. A version that is
+   stored and waits for the approval of your organization shows up as a
+   warning. The job still succeeds.
+
+A published version is immutable. To ship a change, release a new version.
+
+### Inputs of the reusable workflow
+
+| Input | Default | Meaning |
+| --- | --- | --- |
+| `hub-url` | `https://registry.idaria.ai` | The Hub that gets the release. |
+| `working-directory` | `.` | Directory to build in. The build has to produce exactly one ZIP below it. |
+| `node-version` | `22` | Node.js version for the build, the same as in `.nvmrc` and CI. |
+
+To release to your own Hub, set its URL in `.github/workflows/publish.yml`:
+
+```yaml
+jobs:
+  release:
+    uses: byte5ai/idaria-plugin-starter/.github/workflows/release.yml@main
+    with:
+      hub-url: https://hub.example.com
+```
+
+The workflow requests the OIDC token for exactly this URL, so use the URL
+under which that Hub is reachable.
+
+### Private repositories
+
+The Hub fetches the ZIP from the GitHub release. With a private repository
+that works only if the GitHub token of the Hub operator can read the
+repository. Ask the operator of your Hub before you rely on it.
 
 ---
 

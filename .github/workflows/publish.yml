@@ -1,0 +1,27 @@
+name: Publish
+
+# Releases the plugin of this repository when a version tag is pushed:
+#
+#   npm version minor && git push --follow-tags
+#
+# The work happens in the reusable workflow of byte5ai/idaria-plugin-starter:
+# build the ZIP, attach it to the GitHub release of the tag, report the
+# release to the idaria Hub. No secret is needed. The README section
+# "Release" describes the one-time setup at the Hub.
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write # create the GitHub release
+  id-token: write # prove this repository's identity to the Hub
+
+jobs:
+  release:
+    # The template is not a plugin; a repository made from it is.
+    if: github.repository != 'byte5ai/idaria-plugin-starter'
+    uses: byte5ai/idaria-plugin-starter/.github/workflows/release.yml@main
+    # with:
+    #   hub-url: https://hub.example.com        # your own Hub
+    #   working-directory: examples/tool-plugin # only with several plugins
