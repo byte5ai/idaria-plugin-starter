@@ -463,21 +463,36 @@ against its plugin-api version, checks for missing host peers, and registers
 the plugin; *Install* then renders the setup form and asks for the grants your
 manifest requests (public paths, SQL, …).
 
+This upload into your own idaria instance is the way to try a plugin while you
+develop it.
+
+## Publishing on the Hub
+
 **The idaria Hub** at [hub.idaria.ai](https://hub.idaria.ai) is the public
 plugin source. Every idaria host lists it under *Store → Hub* and installs from it
-after checking the ZIP's `sha256`. Publishing (`POST /api/publish`) needs the
-idaria Hub's publish token, which its operator holds; without it, hand the ZIP
-over directly. The ZIP you build here is exactly the artefact the idaria Hub accepts.
+after checking the ZIP's `sha256`. You publish with a version tag: connect
+your repository once at the Hub, then run
+
+```bash
+npm version minor && git push --follow-tags
+```
+
+The workflow `.github/workflows/publish.yml` builds the ZIP, attaches it to the
+GitHub release of the tag and reports the release to the Hub. It needs no
+token. The one-time setup and every step are described in the
+[README](../../README.md#release).
 
 ## Versioning
 
-Published versions are **immutable**. To ship a change, bump `version` in
-**both** `package.json` and `manifest.yaml` (keep them equal) and rebuild — the
-ZIP name (`out/<id>-<version>.zip`) changes with it.
+Published versions are **immutable**. To ship a change, release a new version.
+`npm version <patch|minor|major>` writes the new version into `package.json`
+and into `identity.version` of `manifest.yaml`, so the two stay equal. The
+build stops when they differ, and the ZIP name (`out/<id>-<version>.zip`)
+changes with the version.
 
 ## Pre-flight checklist
 
-- [ ] `identity.id` == `package.json` `name`; `version`s match.
+- [ ] `identity.id` == `package.json` `name`; `version`s match (the build checks both).
 - [ ] `compat.core` lower bound = the exact `@idaria/plugin-api` devDependency (the build checks it); raise both to use a newer API.
 - [ ] `identity.kind` is not `agent` or `extension`; no personality, `prompt_partial` skill or `AGENT.md`.
 - [ ] `lifecycle.entry: "dist/plugin.js"`.

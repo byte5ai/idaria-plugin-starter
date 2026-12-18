@@ -1,0 +1,344 @@
+name: Release
+
+# Reusable workflow: builds the plugin ZIP for a version tag, attaches it to
+# the GitHub release of that tag and reports the release to an idaria Hub.
+#
+# A plugin repository calls it from a workflow that runs on a tag push (see
+# publish.yml in this repository):
+#
+#   on:
+#     push:
+#       tags: ['v*']
+#   permissions:
+#     contents: write
+#     id-token: write
+#   jobs:
+#     release:
+#       uses: byte5ai/idaria-plugin-starter/.github/workflows/release.yml@main
+#
+# No secret is involved. The job proves its identity to the Hub with a GitHub
+# OIDC token whose audience is the Hub URL; the Hub reads the repository from
+# the token, fetches the ZIP from the GitHub release and checks it itself.
+#
+# Tag names and inputs reach the scripts only through `env:`. No expression
+# is written into a script.
+
+on:
+  workflow_call:
+    inputs:
+      hub-url:
+        description: Base URL of the idaria Hub that gets the release.
+        type: string
+        default: https://registry.idaria.ai
+      working-directory:
+        description: >-
+          Directory to build in. The build has to produce exactly one ZIP
+          somewhere below it.
+        type: string
+        default: .
+      node-version:
+        description: Node.js version for the build.
+        type: string
+        default: '22'
+
+permissions: {}
+
+jobs:
+  release:
+    name: build, release, report to the hub
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write # create the release, upload the ZIP
+      id-token: write # request the OIDC token for the Hub
+    defaults:
+      run:
+        shell: bash
+        working-directory: ${{ inputs.working-directory }}
+    steps:
+      - name: Check the tag
+        id: tag
+        working-directory: .
+        env:
+          TAG: ${{ github.ref_name }}
+          REF_TYPE: ${{ github.ref_type }}
+        run: |
+          if [ "$REF_TYPE" != "tag" ]; then
+            echo "::error::This workflow releases a version tag. It ran for a $REF_TYPE. Start it with a tag push, for example: npm version minor && git push --follow-tags"
+            exit 1
+          fi
+          semver='^v?(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?$'
+          if ! [[ "$TAG" =~ $semver ]]; then
+            echo "::error::The tag has to be a version such as v1.2.3 or 1.2.3. This tag is not."
+            exit 1
+          fi
+          echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ inputs.node-version }}
+
+      - name: Install dependencies
+        run: |
+          # The lockfile is next to the plugin, or at the root of an npm
+          # workspace above it.
+          dir="$PWD"
+          while :; do
+            if [ -f "$dir/package-lock.json" ] || [ -f "$dir/npm-shrinkwrap.json" ]; then
+              break
+            fi
+            if [ "$dir" = "$GITHUB_WORKSPACE" ] || [ "$dir" = "/" ]; then
+              echo "::error::No package-lock.json found. Commit the lockfile, the release installs with npm ci."
+              exit 1
+            fi
+            dir="$(dirname "$dir")"
+          done
+          cd "$dir"
+          npm ci
+
+      - name: Build the ZIP
+        id: build
+        run: |
+          marker="$RUNNER_TEMP/idaria-build-start"
+          touch "$marker"
+          sleep 1
+          npm run build
+
+          zips=()
+          while IFS= read -r -d '' zip; do
+            zips+=("$zip")
+          done < <(find "$PWD" -type f -name '*.zip' -newer "$marker" -not -path '*/node_modules/*' -print0)
+          if [ "${#zips[@]}" -ne 1 ]; then
+            echo "::error::The build has to produce exactly one ZIP, it produced ${#zips[@]}. One repository releases one plugin. Remove the plugins you do not ship, or set working-directory to the plugin's directory."
+            printf '%s\n' "${zips[@]}"
+            exit 1
+          fi
+          echo "Built ${zips[0]}"
+          echo "zip=${zips[0]}" >> "$GITHUB_OUTPUT"
+
+      - name: Check that tag, manifest.yaml and package.json agree
+        env:
+          ZIP: ${{ steps.build.outputs.zip }}
+          TAG: ${{ github.ref_name }}
+          TAG_VERSION: ${{ steps.tag.outputs.version }}
+        run: |
+          node - <<'NODE'
+          // Reads manifest.yaml and package.json out of the ZIP: what is in
+          // the ZIP is what gets published.
+          const { execFileSync } = require('node:child_process');
+
+          const zip = process.env.ZIP;
+          const tagVersion = process.env.TAG_VERSION;
+          const fail = (message) => {
+            console.log(`::error::${String(message).replace(/%/g, '%25').replace(/\r/g, '%0D').replace(/\n/g, '%0A')}`);
+            process.exit(1);
+          };
+          const read = (entry) => execFileSync('unzip', ['-p', zip, entry], { encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 });
+
+          const entries = execFileSync('unzip', ['-Z1', zip], { encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 }).split('\n');
+          // At the root of the ZIP or inside one top-level folder.
+          const manifestEntry = entries.includes('manifest.yaml')
+            ? 'manifest.yaml'
+            : entries.find((entry) => /^[^/]+\/manifest\.yaml$/.test(entry));
+          if (!manifestEntry) fail('The ZIP has no manifest.yaml at its root or inside one top-level folder.');
+          const prefix = manifestEntry.slice(0, -'manifest.yaml'.length);
+          if (!entries.includes(`${prefix}package.json`)) fail('The ZIP has no package.json next to manifest.yaml.');
+
+          // identity.<field> of a block-style manifest, without a YAML parser.
+          function identityField(text, field) {
+            const lines = text.split('\n');
+            const start = lines.findIndex((line) => /^identity:[ \t]*(?:#.*)?\r?$/.test(line));
+            if (start === -1) return undefined;
+            const fieldLine = new RegExp(`^${field}:[ \\t]*(["']?)([^"'#\\r\\n]*?)\\1[ \\t]*(?:#.*)?\\r?$`);
+            let childIndent;
+            for (const line of lines.slice(start + 1)) {
+              if (/^[ \t]*(?:#.*)?\r?$/.test(line)) continue;
+              const indent = line.match(/^[ \t]*/)[0];
+              if (indent.length === 0) break;
+              childIndent ??= indent;
+              if (indent !== childIndent) continue;
+              const match = line.slice(indent.length).match(fieldLine);
+              if (match) return match[2].trim() || undefined;
+            }
+            return undefined;
+          }
+
+          const manifest = read(manifestEntry);
+          let pkg;
+          try {
+            pkg = JSON.parse(read(`${prefix}package.json`));
+          } catch (err) {
+            fail(`package.json in the ZIP is not valid JSON: ${err.message}`);
+          }
+          const id = identityField(manifest, 'id');
+          const manifestVersion = identityField(manifest, 'version');
+
+          const problems = [];
+          if (manifestVersion === undefined) problems.push('manifest.yaml has no identity.version.');
+          if (id === undefined) problems.push('manifest.yaml has no identity.id.');
+          if (id !== undefined && pkg.name !== id) {
+            problems.push(`"name" in package.json is ${JSON.stringify(pkg.name)}, identity.id in manifest.yaml is ${JSON.stringify(id)}. They must be equal.`);
+          }
+          if (manifestVersion !== tagVersion || pkg.version !== tagVersion) {
+            problems.push(
+              `The tag ${process.env.TAG} stands for version ${tagVersion}, identity.version in manifest.yaml is ${JSON.stringify(manifestVersion)}, ` +
+                `"version" in package.json is ${JSON.stringify(pkg.version)}. All three must be equal. ` +
+                'Create the tag with `npm version <patch|minor|major>`: it writes the version into both files and tags that commit.',
+            );
+          }
+          if (problems.length > 0) fail(problems.join('\n'));
+          console.log(`${id} ${tagVersion}: tag, manifest.yaml and package.json agree.`);
+          NODE
+
+      - name: Attach the ZIP to the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+          ZIP: ${{ steps.build.outputs.zip }}
+        run: |
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            # A published version is immutable: an existing ZIP is never replaced.
+            assets="$(gh release view "$TAG" --json assets --jq '.assets[].name')"
+            if grep -qi '\.zip$' <<< "$assets"; then
+              echo "::notice::The release $TAG already has a ZIP. It stays as it is; the ZIP of this run is not uploaded."
+            else
+              gh release upload "$TAG" "$ZIP"
+            fi
+          else
+            gh release create "$TAG" "$ZIP" --verify-tag --generate-notes
+          fi
+
+      - name: Report the release to the hub
+        env:
+          HUB_URL: ${{ inputs.hub-url }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          node - <<'NODE'
+          // The OIDC token is only ever put into the Authorization header of
+          // the request to the Hub. It is never printed.
+          const { appendFileSync } = require('node:fs');
+
+          const escapeCommand = (text) => String(text).replace(/%/g, '%25').replace(/\r/g, '%0D').replace(/\n/g, '%0A');
+          const fail = (message) => {
+            console.log(`::error::${escapeCommand(message)}`);
+            process.exit(1);
+          };
+          const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
+
+          const hub = (process.env.HUB_URL ?? '').trim().replace(/\/+$/, '');
+          const tag = process.env.TAG ?? '';
+          let hubUrl;
+          try {
+            hubUrl = new URL(hub);
+          } catch {
+            fail('The input hub-url is not a URL.');
+          }
+          const local = ['localhost', '127.0.0.1', '[::1]'].includes(hubUrl.hostname);
+          if (hubUrl.protocol !== 'https:' && !(local && hubUrl.protocol === 'http:')) fail('The input hub-url has to start with https://.');
+          if (hubUrl.username || hubUrl.password || hubUrl.search || hubUrl.hash) fail('The input hub-url must not carry credentials, a query or a fragment.');
+
+          const requestUrl = process.env.ACTIONS_ID_TOKEN_REQUEST_URL;
+          const requestToken = process.env.ACTIONS_ID_TOKEN_REQUEST_TOKEN;
+          if (!requestUrl || !requestToken) {
+            fail('GitHub issued no OIDC token for this job. The calling workflow needs `permissions: id-token: write`.');
+          }
+
+          // A token whose audience is the Hub URL. Fetched for every attempt, it is short-lived.
+          async function oidcToken() {
+            const res = await fetch(`${requestUrl}&audience=${encodeURIComponent(hub)}`, {
+              headers: { Authorization: `bearer ${requestToken}` },
+              signal: AbortSignal.timeout(30_000),
+            });
+            if (!res.ok) throw new Error(`GitHub answered HTTP ${res.status} to the OIDC token request.`);
+            const { value } = await res.json();
+            if (typeof value !== 'string' || !value) throw new Error('GitHub returned no OIDC token.');
+            return value;
+          }
+
+          async function report() {
+            const res = await fetch(`${hub}/api/releases`, {
+              method: 'POST',
+              headers: {
+                Authorization: `Bearer ${await oidcToken()}`,
+                'Content-Type': 'application/json',
+                Accept: 'application/json',
+              },
+              body: JSON.stringify({ tag }),
+              redirect: 'error',
+              signal: AbortSignal.timeout(120_000),
+            });
+            const text = await res.text();
+            let body;
+            try {
+              body = JSON.parse(text);
+            } catch {
+              body = undefined;
+            }
+            return { status: res.status, retryAfter: Number(res.headers.get('retry-after')), text, body };
+          }
+
+          (async () => {
+            const waits = [5, 15, 45]; // seconds before the 2nd, 3rd and 4th attempt
+            let answer;
+            for (let attempt = 0; ; attempt += 1) {
+              let problem;
+              try {
+                answer = await report();
+                if (answer.status !== 429 && answer.status < 500) break;
+                const { code, message } = answer.body ?? {};
+                problem = `HTTP ${answer.status}${code ? ` ${code}` : ''}${message ? `: ${message}` : ''}`;
+              } catch (err) {
+                answer = undefined;
+                problem = err.cause?.message ? `${err.message} (${err.cause.message})` : err.message;
+              }
+              if (attempt >= waits.length) {
+                fail(`The hub ${hub} did not accept the release after ${attempt + 1} attempts. Last answer: ${problem}. Run the job again, the GitHub release is kept.`);
+              }
+              const retryAfter = answer && answer.retryAfter > 0 ? Math.min(answer.retryAfter, 120) : 0;
+              const wait = Math.max(waits[attempt], retryAfter);
+              console.log(`Attempt ${attempt + 1} failed (${problem}). Next attempt in ${wait} s.`);
+              await sleep(wait * 1000);
+            }
+
+            const { status, body } = answer;
+            if ((status !== 200 && status !== 201) || !body || body.ok !== true) {
+              const code = body?.code ?? 'no code';
+              const message = body?.message ?? (answer.text.slice(0, 500) || 'no message');
+              fail(`The hub ${hub} refused the release (HTTP ${status}, ${code}): ${message}`);
+            }
+
+            const version = body.version ?? {};
+            const listed = body.listed === true ? 'yes' : body.listed === false ? 'no' : 'unknown';
+            console.log(`${status === 201 ? 'The hub stored the new version' : 'The hub already had this version'}: ${body.id} ${version.version} (sha256 ${version.sha256}).`);
+            if (listed === 'no') {
+              console.log(
+                `::warning::${escapeCommand(
+                  `${body.id} ${version.version} is stored on ${hub}, but not listed in the public index yet. ` +
+                    'The hub operator has to approve your organization first; after that the version is listed without a new release.',
+                )}`,
+              );
+            }
+
+            const cell = (value) => String(value ?? 'unknown').replace(/[|`<>\r\n]/g, ' ');
+            const summary = [
+              `### Released ${cell(body.id)} ${cell(version.version)}`,
+              '',
+              '| | |',
+              '| --- | --- |',
+              `| Plugin | \`${cell(body.id)}\` |`,
+              `| Version | \`${cell(version.version)}\` |`,
+              `| Tag | \`${cell(tag)}\` |`,
+              `| sha256 | \`${cell(version.sha256)}\` |`,
+              `| Size | ${cell(version.size_bytes)} bytes |`,
+              `| Hub | ${cell(hub)} |`,
+              `| Listed in the public index | ${listed === 'no' ? 'no, the hub operator has not approved the organization yet' : listed} |`,
+              '',
+            ].join('\n');
+            if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, summary);
+          })().catch((err) => fail(err.stack ?? err.message));
+          NODE
