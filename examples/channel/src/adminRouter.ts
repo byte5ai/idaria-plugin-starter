@@ -14,7 +14,7 @@ export interface AdminRouterDeps {
 }
 
 /**
- * Builds the admin Router the idaria web UI renders in an iframe (the path is
+ * Builds the admin Router idaria Admin renders in an iframe (the path is
  * declared as `admin_ui_path` in manifest.yaml). It serves a tiny status page
  * at `/index.html` and a JSON probe at `/api/status`.
  */
@@ -51,7 +51,7 @@ const PAGE = `<!doctype html>
     <p id="status">Loading status…</p>
     <p>
       POST messages to <code>/api/example-channel/webhook</code> as
-      <code>{ "text": "…", "conversationId": "…", "userId": "…" }</code>,
+      <code>{ "text": "…", "chatId": "…", "userId": "…" }</code>,
       signed with <code>x-signature-256: sha256=&lt;hex&gt;</code>
       (HMAC-SHA256 of the raw body, keyed with the signing secret).
     </p>

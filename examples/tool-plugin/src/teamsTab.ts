@@ -5,7 +5,7 @@ import { escapeHtml } from './greetingsPage.js';
 /**
  * Teams tabs (byte5ai/idaria#1620). A Teams tab loads its URL as a plain GET
  * with no idaria session and no bearer token, so it gets two mounts under ONE
- * declared and operator-granted `permissions.public_paths` entry:
+ * declared and administrator-granted `permissions.public_paths` entry:
  *
  *   <mountPath><path>         data-free shell,  auth: 'public'
  *   <mountPath>/_data<path>   the real page,    auth: 'teams-sso'
@@ -14,7 +14,7 @@ import { escapeHtml } from './greetingsPage.js';
  * mount with it. The kernel verifies that token before the data router runs.
  */
 
-/** Pinned Teams JS SDK + its subresource-integrity hash (same as core codegen). */
+/** Pinned Teams JS SDK + its subresource-integrity hash (same as kernel codegen). */
 const TEAMS_JS_URL = 'https://res.cdn.office.net/teams-js/2.34.0/js/MicrosoftTeams.min.js';
 const TEAMS_JS_INTEGRITY =
   'sha384-brW9AazbKR2dYw2DucGgWCCcmrm2oBFV4HQidyuyZRI/TnAkmOOnTARSTdps3Hwt';
@@ -108,9 +108,9 @@ export function createTeamsTabRouters(opts: TeamsTabOptions): { shell: Router; d
   for (const router of opts.pageRouters) pagesRouter.use(router);
 
   const data = express.Router();
-  // Fail-closed check: a core older than plugin-api 1.51.0 does not know
+  // Fail-closed check: a kernel older than plugin-api 1.51.0 does not know
   // `auth: 'teams-sso'` and never sets `req.teamsSsoUser`. Without this check
-  // such a core could hand the pages out unauthenticated.
+  // such a kernel could hand the pages out unauthenticated.
   //
   // The pages run from INSIDE the check, never as a later layer of `data`:
   // the only way to them is the branch that saw a verified user. If the check

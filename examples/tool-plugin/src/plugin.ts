@@ -15,7 +15,7 @@ const PAGE_MOUNT = '/p/' + PLUGIN_ID.replace(/^@[^/]+\//, '');
 /** Teams-tab surface. MUST equal the manifest `permissions.public_paths` entry. */
 const TEAMS_MOUNT = `${PAGE_MOUNT}/teams`;
 /** Access scope (ADR 0424) of the greeting statistics. MUST be declared in the
- *  manifest's `permissions.access_scopes`; the operator binds it. */
+ *  manifest's `permissions.access_scopes`; the administrator binds it. */
 const STATS_SCOPE = 'hello.stats';
 
 export interface PluginHandle {
@@ -26,8 +26,8 @@ export interface PluginHandle {
  * Capability plugins (kind `tool`) export `activate(ctx)`. The host calls it
  * once, scoped to this plugin's identity, and keeps the returned handle until
  * shutdown. The plugin registers tools and returns `{ close }`: no toolkit
- * object, no sub-agent, no system prompt, no model loop. Which agent may call
- * the tools is the operator's grant, not the plugin's business.
+ * object, no helper, no system prompt, no model loop. Which agent may call
+ * the tools is the administrator's grant, not the plugin's business.
  */
 export async function activate(ctx: PluginContext): Promise<PluginHandle> {
   ctx.log('activating', { pluginId: PLUGIN_ID });
@@ -108,7 +108,7 @@ export async function activate(ctx: PluginContext): Promise<PluginHandle> {
   // `public_paths` entry if your plugin has no pages.
   const greetingsRouter = createGreetingsRouter(() => ({ ...stats }));
 
-  // 1. Browser: behind the idaria operator session and the scope. Spelled out
+  // 1. Browser: behind the idaria administrator session and the scope. Spelled out
   //    on purpose — never flip a data route to 'public'/'custom' to "fix" a
   //    401 in Teams. Every signed-in account is an administrator today, so the
   //    scope narrows nothing here yet; it does on the Teams route.
@@ -117,7 +117,7 @@ export async function activate(ctx: PluginContext): Promise<PluginHandle> {
   );
 
   // 2. Teams: a data-free shell ('public') plus the data ('teams-sso'), both
-  //    beneath the declared, operator-granted public path TEAMS_MOUNT.
+  //    beneath the declared, administrator-granted public path TEAMS_MOUNT.
   const teamsTab = createTeamsTabRouters({
     mountPath: TEAMS_MOUNT,
     pages: [{ path: '/greetings', title: 'Greetings' }],
@@ -125,7 +125,7 @@ export async function activate(ctx: PluginContext): Promise<PluginHandle> {
   });
   disposers.push(ctx.routes.register(TEAMS_MOUNT, teamsTab.shell, { auth: 'public' }));
   // The data route admits administrators and the people and groups the
-  // operator bound the scope to; everyone else gets 403 access.scope_required.
+  // administrator bound the scope to; everyone else gets 403 access.scope_required.
   disposers.push(
     ctx.routes.register(TEAMS_MOUNT + TEAMS_DATA_SEGMENT, teamsTab.data, {
       auth: 'teams-sso',

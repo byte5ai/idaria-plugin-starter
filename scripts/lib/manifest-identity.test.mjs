@@ -19,7 +19,7 @@ const MANIFEST = [
   '    version: "9.9.9"',
   '',
   'compat:',
-  '  core: ">=1.120.0 <2.0"',
+  '  core: ">=2.0.0 <3.0"',
   'other:',
   '  version: "7.7.7"',
   '',
