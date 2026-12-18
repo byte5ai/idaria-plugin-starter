@@ -24,7 +24,7 @@ npm run build -w examples/channel
 ```
 
 Upload that ZIP in idaria Admin (**Store → Upload**). It needs a host
-whose plugin-api is 2.0.0 or newer (`compat.core`). That floor equals the
+whose plugin-api is 2.4.0 or newer (`compat.core`). That floor equals the
 exact `@idaria/plugin-api` devDependency in `package.json`; the build fails
 when the two differ. `@idaria/channel-sdk` is pinned exactly as well.
 

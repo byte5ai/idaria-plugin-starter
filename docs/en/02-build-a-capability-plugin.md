@@ -505,7 +505,7 @@ ctx.uiRoutes.register({ routeId: 'greetings', path: '/teams/greetings', title: '
 
 ```yaml
 compat:
-  core: ">=2.0.0 <3.0"       # = the @idaria/plugin-api devDependency
+  core: ">=2.4.0 <3.0"       # = the @idaria/plugin-api devDependency
 permissions:
   public_paths:
     - "/p/tool-hello/teams"

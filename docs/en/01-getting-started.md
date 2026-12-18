@@ -79,8 +79,8 @@ tools and the agent speaks. See [02](./02-build-a-capability-plugin.md#what-a-pl
 `@idaria/plugin-api` is the contract between your plugin and the host. It
 is versioned with SemVer and only grows within 2.x. It is published on npm,
 and each example pins it as an **exact** `devDependency` (this repo:
-**`@idaria/plugin-api` 2.0.0** in both examples, plus
-**`@idaria/channel-sdk` 0.5.0** in the channel). The package ships its `CHANGELOG.md`; the source is
+**`@idaria/plugin-api` 2.4.0** in both examples, plus
+**`@idaria/channel-sdk` 0.6.2** in the channel). The package ships its `CHANGELOG.md`; the source is
 [`kernel/packages/plugin-api/CHANGELOG.md`](https://github.com/byte5ai/idaria/blob/main/kernel/packages/plugin-api/CHANGELOG.md)
 in the idaria repo.
 
@@ -97,15 +97,15 @@ devDependency** (ADR 0405 in the idaria repo). Your plugin then compiles
 against the oldest host it claims to support and cannot use an export that host
 lacks. `npm run build` checks it and fails on a mismatch, a version range
 (`^2.0.0`) as devDependency, or a `compat.core` that does not start with
-`>=x.y.z`. Both examples use `"2.0.0"` and `">=2.0.0 <3.0"`. plugin-api 2.0.0
+`>=x.y.z`. Both examples use `"2.4.0"` and `">=2.4.0 <3.0"`. plugin-api 2.0.0
 renamed the code names of 1.x to the product glossary without an alias, so a
 host with plugin-api 2.x refuses a package whose range does not admit 2.x.
 
-To use a newer API, raise both in one change, for example to 2.3.0:
+To use a newer API, raise both in one change, for example to 2.5.0:
 
 ```bash
-npm install -D -E -w examples/tool-plugin @idaria/plugin-api@2.3.0
-# then in examples/tool-plugin/manifest.yaml:  core: ">=2.3.0 <3.0"
+npm install -D -E -w examples/tool-plugin @idaria/plugin-api@2.5.0
+# then in examples/tool-plugin/manifest.yaml:  core: ">=2.5.0 <3.0"
 npm run typecheck && npm run build
 ```
 

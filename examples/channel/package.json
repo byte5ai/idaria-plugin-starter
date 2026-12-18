@@ -12,8 +12,8 @@
     "clean": "rm -rf dist out"
   },
   "devDependencies": {
-    "@idaria/channel-sdk": "0.5.0",
-    "@idaria/plugin-api": "2.0.0",
+    "@idaria/channel-sdk": "0.6.2",
+    "@idaria/plugin-api": "2.4.0",
     "@types/express": "^5.0.0",
     "express": "^5.0.0"
   },

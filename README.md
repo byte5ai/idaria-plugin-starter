@@ -70,7 +70,7 @@ The kernel rejects a plugin at upload that breaks them:
   to a model provider host.
 - **Network only via `ctx.http`.** The kernel sandboxes the global `fetch`
   (`PLUGIN_EGRESS_MODE`); allowed hosts are `permissions.network.outbound`.
-- **`compat.core`** starts at `">=2.0.0 <3.0"` for a new plugin: its lower
+- **`compat.core`** starts at `">=2.4.0 <3.0"` for a new plugin: its lower
   bound equals the exact `@idaria/plugin-api` devDependency, and the build
   checks that (see [below](#the-sdk-packages-from-npm)). A host with
   plugin-api 2.x refuses a package whose range does not admit 2.x.
@@ -146,8 +146,8 @@ idaria-plugin-starter/
 
 `@idaria/plugin-api` and `@idaria/channel-sdk` are published on the public
 npm registry. Each example lists the ones it imports as **exact**
-`devDependencies` (`@idaria/plugin-api` `2.0.0` in both examples, plus
-`@idaria/channel-sdk` `0.5.0` in the channel), so `npm ci` is the whole setup: no idaria checkout,
+`devDependencies` (`@idaria/plugin-api` `2.4.0` in both examples, plus
+`@idaria/channel-sdk` `0.6.2` in the channel), so `npm ci` is the whole setup: no idaria checkout,
 no token. They are only for compiling and testing. The build keeps them
 `external`, the ZIP carries no `node_modules`, and at runtime the host supplies
 its own copy. A channel also needs `@types/express`, as the example channel

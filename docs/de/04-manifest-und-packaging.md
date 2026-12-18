@@ -27,7 +27,7 @@ identity:
   categories: ["examples"]     # optionale Store-Facetten
 
 compat:
-  core: ">=2.0.0 <3.0"       # Bereich der @idaria/plugin-api-Version DES HOSTS;
+  core: ">=2.4.0 <3.0"       # Bereich der @idaria/plugin-api-Version DES HOSTS;
                                # geprüft bei Upload und Installation (Default ">=2.0 <3.0").
                                # Untergrenze = exakte @idaria/plugin-api-devDependency
                                # (npm run build prüft das)
