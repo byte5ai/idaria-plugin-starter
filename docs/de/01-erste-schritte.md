@@ -82,8 +82,8 @@ liefert Tools, und der Agent spricht. Siehe
 `@idaria/plugin-api` ist der Vertrag zwischen deinem Plugin und dem Host. Er
 ist nach SemVer versioniert und wächst innerhalb von 2.x nur. Es liegt auf npm,
 und jedes Beispiel pinnt es als **exakte** `devDependency` (dieses Repo:
-**`@idaria/plugin-api` 2.4.0** in beiden Beispielen, dazu
-**`@idaria/channel-sdk` 0.6.2** im Channel). Das Paket bringt sein `CHANGELOG.md` mit;
+**`@idaria/plugin-api` 2.6.0** in beiden Beispielen, dazu
+**`@idaria/channel-sdk` 0.6.3** im Channel). Das Paket bringt sein `CHANGELOG.md` mit;
 die Quelle ist
 [`kernel/packages/plugin-api/CHANGELOG.md`](https://github.com/byte5ai/idaria/blob/main/kernel/packages/plugin-api/CHANGELOG.md)
 im idaria-Repo.
@@ -102,7 +102,7 @@ kompiliert damit gegen den ältesten Host, den es zu unterstützen verspricht, u
 kann keinen Export nutzen, der diesem Host fehlt. `npm run build` prüft das und
 bricht ab bei einer Abweichung, bei einem Versionsbereich (`^2.0.0`) als
 devDependency oder bei einem `compat.core`, das nicht mit `>=x.y.z` beginnt.
-Beide Beispiele nutzen `"2.4.0"` und `">=2.4.0 <3.0"`. plugin-api 2.0.0 hat
+Beide Beispiele nutzen `"2.6.0"` und `">=2.6.0 <3.0"`. plugin-api 2.0.0 hat
 die Code-Namen von 1.x ohne Alias auf das Produkt-Glossar umbenannt; ein Host
 mit plugin-api 2.x lehnt deshalb ein Paket ab, dessen Bereich 2.x nicht zulässt.
 

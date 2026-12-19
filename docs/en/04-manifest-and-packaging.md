@@ -27,7 +27,7 @@ identity:
   categories: ["examples"]     # optional store facets
 
 compat:
-  core: ">=2.4.0 <3.0"       # range of the HOST's @idaria/plugin-api version;
+  core: ">=2.6.0 <3.0"       # range of the HOST's @idaria/plugin-api version;
                                # checked at upload and install (default ">=2.0 <3.0").
                                # Lower bound = exact @idaria/plugin-api devDependency
                                # (npm run build checks it)
