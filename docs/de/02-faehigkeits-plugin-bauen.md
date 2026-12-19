@@ -520,10 +520,12 @@ stellst. Nimm das Muster, das das Beispiel umsetzt
 ```ts
 const MOUNT = '/p/tool-hello/teams';
 ctx.routes.register('/p/tool-hello', pageRouter, { auth: 'session' });
-ctx.routes.register(MOUNT, teamsTab.shell, { auth: 'public' });
 ctx.routes.register(`${MOUNT}/_data`, teamsTab.data, { auth: 'teams-sso' });
+ctx.routes.register(MOUNT, teamsTab.shell, { auth: 'public' });
 ctx.uiRoutes.register({ routeId: 'greetings', path: '/teams/greetings', title: 'Greetings' });
 ```
+
+Die `_data`-Route wird vor der Shell registriert: Der Host hängt Routen in Registrierungsreihenfolge ein und lehnt einen Präfix mit Scope ab, der unter einem früher eingehängten, breiteren Präfix ohne diesen Scope liegt.
 
 ```yaml
 compat:

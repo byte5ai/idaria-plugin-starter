@@ -498,10 +498,12 @@ the example implements ([`src/teamsTab.ts`](../../examples/tool-plugin/src/teams
 ```ts
 const MOUNT = '/p/tool-hello/teams';
 ctx.routes.register('/p/tool-hello', pageRouter, { auth: 'session' });
-ctx.routes.register(MOUNT, teamsTab.shell, { auth: 'public' });
 ctx.routes.register(`${MOUNT}/_data`, teamsTab.data, { auth: 'teams-sso' });
+ctx.routes.register(MOUNT, teamsTab.shell, { auth: 'public' });
 ctx.uiRoutes.register({ routeId: 'greetings', path: '/teams/greetings', title: 'Greetings' });
 ```
+
+Register the `_data` route before the shell: the host mounts in registration order and refuses a scoped prefix beneath a broader one that was mounted earlier without that scope.
 
 ```yaml
 compat:

@@ -123,15 +123,18 @@ export async function activate(ctx: PluginContext): Promise<PluginHandle> {
     pages: [{ path: '/greetings', title: 'Greetings' }],
     pageRouters: [greetingsRouter],
   });
-  disposers.push(ctx.routes.register(TEAMS_MOUNT, teamsTab.shell, { auth: 'public' }));
   // The data route admits administrators and the people and groups the
   // administrator bound the scope to; everyone else gets 403 access.scope_required.
+  // It is registered BEFORE the shell: the host mounts in registration order
+  // and refuses a scoped prefix beneath a broader one mounted earlier without
+  // that scope, because the broader mount would answer the path first.
   disposers.push(
     ctx.routes.register(TEAMS_MOUNT + TEAMS_DATA_SEGMENT, teamsTab.data, {
       auth: 'teams-sso',
       scope: STATS_SCOPE,
     }),
   );
+  disposers.push(ctx.routes.register(TEAMS_MOUNT, teamsTab.shell, { auth: 'public' }));
 
   // 3. Make the page discoverable (channel-teams Hub cards, tab config). The
   //    path is relative to PAGE_MOUNT and points at the Teams SHELL, because
